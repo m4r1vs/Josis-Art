@@ -6,6 +6,9 @@
   <span class="badge">Josi's Art</span>
   <h1>{m["wip.title"]()}</h1>
   <p>{m["wip.description"]()}</p>
+  <a href="https://www.instagram.com/josis.atelier/" target="_blank" rel="noopener noreferrer">
+    Instagram
+  </a>
 </main>
 
 <style>
@@ -37,6 +40,21 @@
     font-size: 1.25rem;
     color: var(--muted-color);
     line-height: 1.6;
+  }
+
+  a {
+    display: inline-block;
+    margin-top: 1.5rem;
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: var(--accent-color);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: opacity 0.2s ease;
+  }
+
+  a:hover {
+    opacity: 0.8;
   }
 
   @media (max-width: 600px) {
