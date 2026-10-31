@@ -1,69 +1,76 @@
 <script lang="ts">
   import { m } from "$lib/paraglide/messages.js";
+  import { Button } from "$lib/components";
 </script>
 
-<main class="wip-container">
-  <span class="badge">Josi's Art</span>
-  <h1>{m["wip.title"]()}</h1>
-  <p>{m["wip.description"]()}</p>
-  <a href="https://www.instagram.com/josis.atelier/" target="_blank" rel="noopener noreferrer">
-    Instagram
-  </a>
-</main>
+<div class="wip-viewport">
+  <main class="wip-container">
+    <span class="badge">Josi's Art</span>
+    <h1>{m["wip.title"]()}</h1>
+    <p>{m["wip.description"]()}</p>
+
+    <div class="actions">
+      <Button
+        href="https://www.instagram.com/josis.atelier/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Instagram
+      </Button>
+    </div>
+  </main>
+</div>
 
 <style>
+  .wip-viewport {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+  }
+
   .wip-container {
     text-align: center;
-    padding: 2rem;
-    max-width: 600px;
+    padding: clamp(2rem, 5vw, 3.5rem);
+    max-width: 560px;
+    width: 100%;
+    border: 1px solid var(--border-color);
   }
 
   .badge {
     display: inline-block;
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.14em;
     color: var(--accent-color);
     margin-bottom: 1.5rem;
   }
 
   h1 {
-    font-size: 3rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-family: var(--font-serif);
+    font-size: clamp(2.25rem, 5vw, 3.25rem);
+    font-weight: 400;
+    letter-spacing: -0.01em;
     margin-bottom: 1rem;
-    line-height: 1.1;
+    line-height: 1.12;
   }
 
   p {
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     color: var(--muted-color);
     line-height: 1.6;
   }
 
-  a {
-    display: inline-block;
-    margin-top: 1.5rem;
-    font-size: 1.125rem;
-    font-weight: 500;
-    color: var(--accent-color);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    transition: opacity 0.2s ease;
-  }
-
-  a:hover {
-    opacity: 0.8;
-  }
-
-  @media (max-width: 600px) {
-    h1 {
-      font-size: 2.25rem;
-    }
-
-    p {
-      font-size: 1.1rem;
-    }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border-color);
   }
 </style>
