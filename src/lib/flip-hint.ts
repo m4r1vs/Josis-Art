@@ -13,9 +13,9 @@ export type FlipHintOptions = {
   getTurns: () => number;
 };
 
-/** Peak angle of the first swing: far enough to read as "almost flipping", short of 90° */
-const PEAK = 65;
-const DURATION = 2600;
+/** Peak angle of the first swing: enough to hint at "it turns", without looking like a flip */
+const PEAK = 40;
+const DURATION = 1700;
 /** Pause after the artwork is ready before the hint starts */
 const DELAY = 700;
 /** Don't wait for the artwork longer than this */
@@ -24,10 +24,10 @@ const IMAGE_TIMEOUT = 1500;
 const keyframes: Keyframe[] = [
   { offset: 0, "--hint-angle": "0deg", easing: "cubic-bezier(.33, 0, .2, 1)" },
   { offset: 0.25, "--hint-angle": `${PEAK}deg`, easing: "cubic-bezier(.5, 0, .6, 1)" },
-  { offset: 0.45, "--hint-angle": "-7deg", easing: "ease-out" },
+  { offset: 0.45, "--hint-angle": "-4deg", easing: "ease-out" },
   { offset: 0.55, "--hint-angle": "0deg" },
-  { offset: 0.72, "--hint-angle": `${Math.round(PEAK * 0.4)}deg` },
-  { offset: 0.88, "--hint-angle": "-3deg" },
+  { offset: 0.72, "--hint-angle": `${Math.round(PEAK * 0.3)}deg` },
+  { offset: 0.88, "--hint-angle": "-2deg" },
   { offset: 1, "--hint-angle": "0deg" }
 ];
 

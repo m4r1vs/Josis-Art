@@ -15,9 +15,9 @@
   const domain = m["site.domain"]();
 
   // Accumulating half-turns: a swipe always turns the card the way the finger moves.
-  // The visible face is the parity (turns may be negative after left swipes). Starts at 1:
-  // the contact side faces the visitor, the artwork is one turn away
-  let turns = $state(1);
+  // The visible face is the parity (turns may be negative after left swipes). Starts at 0:
+  // the artwork faces the visitor, the contact side is one turn away
+  let turns = $state(0);
   let dragAngle = $state(0);
   let dragging = $state(false);
   const flipped = $derived(((turns % 2) + 2) % 2 === 1);
