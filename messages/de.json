@@ -5,14 +5,12 @@
     "instagram_handle": "josis.atelier"
   },
   "card": {
-    "meta_description": "Bildende Kunst von {name}. Kontakt per E-Mail oder Instagram.",
-    "discipline": "Bildende Kunst",
+    "meta_description": "Kontakt zu {name} per E-Mail oder Instagram.",
+    "artwork_alt": "Gemälde: zwei weiße Flaschen vor einer rosafarbenen Wand auf orangefarbenem Grund",
     "email_label": "E-Mail",
     "instagram_label": "Instagram",
-    "show_back": "Kontakt",
-    "show_back_label": "Kontakt: Karte umdrehen",
-    "show_front": "Umdrehen",
-    "show_front_label": "Umdrehen zur Vorderseite",
+    "show_back_label": "Kontaktdaten anzeigen",
+    "show_front_label": "Vorderseite zeigen",
     "enable_motion": "Bewegung aktivieren"
   },
   "demo": {

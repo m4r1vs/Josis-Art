@@ -46,6 +46,8 @@
 
 <div class="landing">
   <main>
+    <!-- The name is printed on the back, which is inert until the card is turned -->
+    <h1 class="visually-hidden">{name}</h1>
     <BusinessCard />
   </main>
 
@@ -82,5 +84,14 @@
   footer {
     display: flex;
     justify-content: center;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

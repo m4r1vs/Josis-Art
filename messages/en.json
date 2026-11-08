@@ -5,14 +5,12 @@
     "instagram_handle": "josis.atelier"
   },
   "card": {
-    "meta_description": "Fine art by {name}. Get in touch by email or on Instagram.",
-    "discipline": "Fine Art",
+    "meta_description": "Contact {name} by email or on Instagram.",
+    "artwork_alt": "Painting: two white bottles in front of a pink wall on an orange ground",
     "email_label": "Email",
     "instagram_label": "Instagram",
-    "show_back": "Contact",
-    "show_back_label": "Contact: turn card over",
-    "show_front": "Turn over",
-    "show_front_label": "Turn over to the front",
+    "show_back_label": "Show contact details",
+    "show_front_label": "Show front",
     "enable_motion": "Enable motion"
   },
   "demo": {

@@ -1,160 +1,245 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
+  import cardImage from "$lib/assets/card/card-image.png?enhanced";
+  import { flipHint } from "$lib/flip-hint";
   import { m } from "$lib/paraglide/messages.js";
+  import { swipe } from "$lib/swipe";
   import { motion, requestOrientationPermission, tilt } from "$lib/tilt.svelte";
   import Button from "./Button.svelte";
 
+  const name = m["site.name"]();
   const email = m["site.email"]();
   const instagramHandle = m["site.instagram_handle"]();
 
-  let flipped = $state(false);
-  let frontButton = $state<HTMLButtonElement | HTMLAnchorElement>();
-  let backButton = $state<HTMLButtonElement | HTMLAnchorElement>();
+  // Accumulating half-turns: a swipe always turns the card the way the finger moves.
+  // The visible face is the parity (turns may be negative after left swipes)
+  let turns = $state(0);
+  let dragAngle = $state(0);
+  let dragging = $state(false);
+  const flipped = $derived(((turns % 2) + 2) % 2 === 1);
 
-  let faces = $state<HTMLElement>();
+  let inner = $state<HTMLElement>();
+  let frontButton = $state<HTMLButtonElement>();
+  let emailLink = $state<HTMLAnchorElement>();
 
-  /** Flips the card; focus follows to the newly visible face if it was on the card */
-  async function flip() {
-    const focusWasOnCard = faces?.contains(document.activeElement) ?? false;
-    flipped = !flipped;
+  /** Turns the card; focus follows to the newly visible face if it was on the card */
+  async function flip(direction: 1 | -1 = 1) {
+    const focusWasOnCard = inner?.contains(document.activeElement) ?? false;
+    turns += direction;
     if (!focusWasOnCard) return;
     // The target face is still `inert` until the DOM update, so focusing it earlier silently fails
     await tick();
-    (flipped ? backButton : frontButton)?.focus({ preventScroll: true });
+    // To the back: land on the contact details, so screen readers announce them right away
+    (flipped ? emailLink : frontButton)?.focus({ preventScroll: true });
   }
 
   async function enableMotion() {
     // Invoked synchronously inside the click handler (iOS user-gesture requirement)
     await requestOrientationPermission();
-    // The button disappears once answered, so hand focus to the remaining control
+    // The button disappears once answered, so hand focus to the contact details
     await tick();
-    backButton?.focus({ preventScroll: true });
+    emailLink?.focus({ preventScroll: true });
   }
 
-  // A click on empty card area also flips, unless it was a touch-tilt drag, a double-click or
-  // the end of a text selection. Keyboard users have the dedicated flip buttons.
+  // Each face is covered by a transparent flip button. Its click is ignored when it ends a
+  // touch-tilt drag, a double-click or a text selection (swipes suppress their click in swipe.ts)
   let pointerDown: { x: number; y: number } | undefined;
 
-  function onCardPointerDown(event: PointerEvent) {
+  function onFlipPointerDown(event: PointerEvent) {
     pointerDown = { x: event.clientX, y: event.clientY };
   }
 
-  function onCardClick(event: MouseEvent) {
-    if (event.detail > 1) return;
-    if ((event.target as Element).closest("a, button")) return;
-    if (pointerDown && Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 8)
-      return;
+  function isCleanClick(event: MouseEvent) {
+    const start = pointerDown;
+    pointerDown = undefined;
+    if (event.detail === 0) return true; // Enter / Space
+    if (event.detail > 1) return false;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return false;
     const selection = getSelection();
-    if (selection && !selection.isCollapsed) return;
-    flip();
+    return !selection || selection.isCollapsed;
   }
+
+  function onFlipClick(event: MouseEvent) {
+    if (isCleanClick(event)) flip(1);
+  }
+
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function onDrag(dx: number, width: number) {
+    if (reducedMotion()) return;
+    dragging = true;
+    dragAngle = Math.max(-180, Math.min(180, (dx / width) * 180));
+  }
+
+  function onRelease(direction: -1 | 0 | 1) {
+    dragging = false;
+    dragAngle = 0;
+    if (direction !== 0) flip(direction);
+  }
+
+  // Read untracked: the attachment must not re-run whenever the card turns
+  const getTurns = () => untrack(() => turns);
 </script>
 
-<div class="card-stage" {@attach tilt()}>
+<div
+  class="card-stage"
+  class:is-dragging={dragging}
+  style:--flip-angle="{turns * 180 + dragAngle}deg"
+  {@attach tilt()}
+  {@attach swipe({ onDrag, onRelease })}
+  {@attach flipHint({ getTurns })}
+>
   <div class="card-shadow" aria-hidden="true"></div>
 
   <div class="card-tilt">
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div
-      class="card-inner"
-      class:is-flipped={flipped}
-      bind:this={faces}
-      onpointerdown={onCardPointerDown}
-      onclick={onCardClick}
-    >
+    <div class="card-inner" bind:this={inner}>
       <div class="face front" class:is-hidden={flipped} inert={flipped}>
-        <div class="identity">
-          <h1 class="name">{m["site.name"]()}</h1>
-          <hr />
-          <p class="discipline">{m["card.discipline"]()}</p>
-        </div>
-
-        <div class="actions">
-          <Button
-            secondary
-            aria-label={m["card.show_back_label"]()}
-            onclick={flip}
-            bind:ref={frontButton}
-          >
-            {m["card.show_back"]()} <span aria-hidden="true">↻</span>
-          </Button>
-        </div>
+        <enhanced:img
+          src={cardImage}
+          alt={m["card.artwork_alt"]()}
+          class="card-art"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+          draggable="false"
+        />
+        <button
+          type="button"
+          class="flip-hit"
+          aria-label={m["card.show_back_label"]()}
+          bind:this={frontButton}
+          onpointerdown={onFlipPointerDown}
+          onpointercancel={() => (pointerDown = undefined)}
+          onclick={onFlipClick}
+        ></button>
       </div>
 
       <div class="face back" class:is-hidden={!flipped} inert={!flipped}>
-        <div class="contact">
-          <p class="back-name">{m["site.name"]()}</p>
+        <p class="name">{name}</p>
 
-          <dl>
-            <div>
-              <dt>{m["card.email_label"]()}</dt>
-              <dd><a href="mailto:{email}">{email}</a></dd>
-            </div>
-            <div>
-              <dt>{m["card.instagram_label"]()}</dt>
-              <dd>
-                <a
-                  href="https://www.instagram.com/{instagramHandle}/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >@{instagramHandle}<span aria-hidden="true">&nbsp;↗</span></a
-                >
-              </dd>
-            </div>
-          </dl>
-        </div>
+        <dl class="contact">
+          <div>
+            <dt>{m["card.email_label"]()}</dt>
+            <dd><a href="mailto:{email}" bind:this={emailLink}>{email}</a></dd>
+          </div>
+          <div>
+            <dt>{m["card.instagram_label"]()}</dt>
+            <dd>
+              <a
+                href="https://www.instagram.com/{instagramHandle}/"
+                target="_blank"
+                rel="noopener noreferrer"
+                >@{instagramHandle}<span aria-hidden="true">&nbsp;↗</span></a
+              >
+            </dd>
+          </div>
+        </dl>
 
-        <div class="actions">
-          {#if motion.permission === "prompt"}
+        {#if motion.permission === "prompt"}
+          <div class="actions">
             <Button secondary onclick={enableMotion}>{m["card.enable_motion"]()}</Button>
-          {/if}
-          <Button
-            secondary
-            aria-label={m["card.show_front_label"]()}
-            onclick={flip}
-            bind:ref={backButton}
-          >
-            {m["card.show_front"]()} <span aria-hidden="true">↺</span>
-          </Button>
-        </div>
+          </div>
+        {/if}
+
+        <!-- Last in DOM order, so Tab reaches the contact links first -->
+        <button
+          type="button"
+          class="flip-hit"
+          aria-label={m["card.show_front_label"]()}
+          onpointerdown={onFlipPointerDown}
+          onpointercancel={() => (pointerDown = undefined)}
+          onclick={onFlipClick}
+        ></button>
       </div>
+
+      <!-- Card thickness: four outward-facing edge strips around the two faces -->
+      <span class="edge edge-left" aria-hidden="true"></span>
+      <span class="edge edge-right" aria-hidden="true"></span>
+      <span class="edge edge-top" aria-hidden="true"></span>
+      <span class="edge edge-bottom" aria-hidden="true"></span>
     </div>
   </div>
 </div>
 
 <style>
-  /* Sized against the viewport so the page never scrolls; the page sets --card-reserved to the
-     height taken up by its padding, gaps and footer */
+  /* Typed, so they can be transitioned / animated (flip, swipe-follow and intro hint) */
+  @property --flip-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 0deg;
+  }
+
+  @property --hint-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 0deg;
+  }
+
+  /* Sized against the viewport so the page never scrolls (above a 14rem floor); the page sets
+     --card-reserved to the height taken up by its padding, gaps and footer */
   .card-stage {
-    --card-shadow-color: rgb(52 40 28 / 0.2);
+    --card-shadow-color: rgb(52 40 28 / 0.22);
+    /* ≈ 0.4 mm at business-card scale (0.73% of the width), slightly exaggerated */
+    --card-depth: clamp(2px, 0.8cqi, 4px);
+    --card-angle: calc(var(--flip-angle) + var(--hint-angle));
+
+    /* Fixed paper / ink colours for the back: a real card stays paper-coloured in dark mode */
+    --paper: #f5f1e8;
+    --ink: #1f1c18;
+    --ink-muted: #5c564b;
+    --paper-accent: #8a4330;
+    --paper-line: #ddd5c6;
+    --edge: #e2dacb;
+    --edge-lit: #ece6da;
+    --edge-shade: #cfc6b5;
+    --paper-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .29 0 0 0 0 .2 .5 0 0 0 -.22'/%3E%3C/filter%3E%3Cfilter id='f' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.18 .7' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .7 -.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
 
     position: relative;
     container-type: inline-size;
     perspective: 1200px;
-    width: min(100%, 36rem, calc((100svh - var(--card-reserved, 6rem)) * 85 / 55));
-    /* One-finger pans drive the touch tilt; pinch-zoom must keep working */
+    width: min(100%, 22rem, max(14rem, calc((100svh - var(--card-reserved, 6.5rem)) * 55 / 85)));
+    /* One-finger pans drive the touch tilt and swipe; pinch-zoom must keep working */
     touch-action: pinch-zoom;
+    transition: --flip-angle 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  /* Follow the finger closely while swiping, but ease if a swipe starts mid-flip */
+  .card-stage.is-dragging {
+    transition-duration: 80ms;
   }
 
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .card-stage {
-      --card-shadow-color: rgb(0 0 0 / 0.45);
+      --card-shadow-color: rgb(0 0 0 / 0.5);
+      --paper: #e6e0d3;
+      --edge: #cec6b6;
+      --edge-lit: #d9d2c4;
+      --edge-shade: #b9b09f;
     }
   }
 
   :global(:root[data-theme="dark"]) .card-stage {
-    --card-shadow-color: rgb(0 0 0 / 0.45);
+    --card-shadow-color: rgb(0 0 0 / 0.5);
+    --paper: #e6e0d3;
+    --edge: #cec6b6;
+    --edge-lit: #d9d2c4;
+    --edge-shade: #b9b09f;
   }
 
-  /* Separate element so it does not flip; moved only via transform (no repaint per frame) */
+  /* A filled, blurred shape (an outer box-shadow leaves a pale hole that showed mid-flip).
+     It does not flip; it narrows with the card's projection (|cos| of the angle) and moves with
+     the tilt, via transform only */
   .card-shadow {
     position: absolute;
-    inset: 6% 4%;
-    box-shadow: 0 1.25rem 2.5rem -0.75rem var(--card-shadow-color);
+    inset: calc(6% + 0.75rem) calc(4% + 0.75rem);
+    background: var(--card-shadow-color);
+    filter: blur(1.25rem);
     transform: translate(
-      calc(var(--tilt-nx, 0) * -0.75rem),
-      calc(0.25rem + var(--tilt-ny, 0) * -0.5rem)
-    );
+        calc(var(--tilt-nx, 0) * -0.75rem),
+        calc(1.5rem + var(--tilt-ny, 0) * -0.5rem)
+      )
+      scaleX(max(cos(var(--card-angle)), calc(-1 * cos(var(--card-angle)))));
+    will-change: transform;
     pointer-events: none;
   }
 
@@ -167,128 +252,124 @@
   }
 
   .card-inner {
+    position: relative;
     display: grid;
-    aspect-ratio: 85 / 55;
+    aspect-ratio: 55 / 85;
+    transform: rotateY(var(--card-angle));
     transform-style: preserve-3d;
-    transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
-  .card-inner.is-flipped {
-    transform: rotateY(180deg);
-  }
-
-  /* Grid-stacked faces: the taller face sets the card height, so text never spills out */
+  /* Faces sit half the card depth in front of / behind the centre plane, stacked via grid so
+     the back's content sets the height if it ever outgrows the aspect ratio */
   .face {
-    --sheen-direction: 1;
-
     grid-area: 1 / 1;
     position: relative;
     overflow: clip;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: var(--space-md);
-    padding: clamp(1rem, 6.5cqi, 2.75rem);
-    background-color: var(--bg-color);
-    border: 1px solid var(--border-color);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    /* Slight z-offset keeps Safari from z-fighting the two coplanar faces */
-    transform: translateZ(0.5px);
+    transform: translateZ(calc(var(--card-depth) / 2));
   }
 
-  .face.back {
-    --sheen-direction: -1;
-
-    transform: rotateY(180deg) translateZ(0.5px);
+  /* Safari doesn't hide composited descendants of a back-facing face, so hide them too */
+  .face > *,
+  .card-art,
+  .face::after {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
 
-  /* Besides `inert`, so Safari never routes clicks to links on the face turned away */
+  /* Besides `inert`, so clicks never reach the face turned away */
   .face.is-hidden {
     pointer-events: none;
   }
 
-  /* Soft sheen that drifts with the tilt (mirrored on the back face, whose x axis is flipped) */
-  .face::after {
+  /* Transparent button covering a face: click / tap / Enter flips the card */
+  .flip-hit {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .flip-hit:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: -6px;
+  }
+
+  /* Front: the artwork, full bleed. The gradient matches the painting while it loads */
+  .face.front {
+    background: linear-gradient(#b5739e 0 63%, #c4862c 63%);
+  }
+
+  .card-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* White ring on a dark halo stays visible on any part of the painting */
+  .front .flip-hit:focus-visible {
+    outline-color: #fff;
+    outline-offset: -8px;
+    box-shadow: inset 0 0 0 6px rgb(0 0 0 / 0.45);
+  }
+
+  /* Back: name + contact on paper; theme tokens are swapped for fixed paper colours */
+  .face.back {
+    --bg-color: var(--paper);
+    --text-color: var(--ink);
+    --muted-color: var(--ink-muted);
+    --border-color: var(--paper-line);
+    --accent-color: var(--paper-accent);
+    --surface-color: var(--edge-lit);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    padding: clamp(1.25rem, 9cqi, 2.25rem);
+    color: var(--text-color);
+    color-scheme: light;
+    background:
+      var(--paper-texture) 0 0 / 220px 220px,
+      var(--paper);
+    border: 1px solid var(--border-color);
+    transform: rotateY(180deg) translateZ(calc(var(--card-depth) / 2));
+  }
+
+  /* Soft sheen drifting with the tilt (x mirrored: the back face is rotated), under the text */
+  .face.back::after {
     content: "";
     position: absolute;
     inset: -50%;
+    z-index: -1;
     background: radial-gradient(
       circle at 50% 50%,
       rgb(255 255 255 / 0.22) 0%,
       rgb(255 255 255 / 0) 40%
     );
-    transform: translate(
-      calc(var(--tilt-nx, 0) * var(--sheen-direction) * 18%),
-      calc(var(--tilt-ny, 0) * 18%)
-    );
+    transform: translate(calc(var(--tilt-nx, 0) * -18%), calc(var(--tilt-ny, 0) * 18%));
     pointer-events: none;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .face::after {
-      opacity: 0.25;
-    }
-  }
-
-  :global(:root[data-theme="dark"]) .face::after {
-    opacity: 0.25;
-  }
-
-  .actions {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-sm);
-  }
-
-  /* Front */
-  .identity {
-    position: relative;
-    z-index: 1;
-  }
-
   .name {
-    font-family: var(--font-serif);
-    font-size: clamp(1.5rem, 7.5cqi, 3rem);
-    font-weight: 400;
-    line-height: 1.08;
+    font-size: clamp(1.375rem, 9.5cqi, 2.25rem);
+    line-height: 1.1;
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
 
-  hr {
-    width: 2.5rem;
-    margin-block: clamp(0.75rem, 3.5cqi, 1.5rem);
-    border: 0;
-    border-top: 1px solid var(--accent-color);
-  }
-
-  .discipline {
-    font-size: clamp(1rem, 3.4cqi, 1.375rem);
-    font-style: italic;
-    line-height: 1.3;
-    color: var(--muted-color);
-  }
-
-  /* Back */
   .contact {
-    position: relative;
-    z-index: 1;
-  }
-
-  .back-name {
-    font-size: clamp(1rem, 3.2cqi, 1.3rem);
-    line-height: 1.25;
-    text-wrap: balance;
-    margin-bottom: clamp(0.75rem, 4cqi, 1.75rem);
-  }
-
-  dl {
     display: grid;
-    gap: clamp(0.5rem, 2.5cqi, 1rem);
+    gap: clamp(0.5rem, 3cqi, 1rem);
+    margin-top: auto;
   }
 
   dt {
@@ -300,11 +381,14 @@
   }
 
   dd {
-    font-size: clamp(1rem, 3.2cqi, 1.25rem);
+    font-size: clamp(1rem, 4.6cqi, 1.25rem);
     line-height: 1.35;
   }
 
+  /* Links and the actions row sit above the face's flip button */
   dd a {
+    position: relative;
+    z-index: 2;
     color: var(--text-color);
     text-decoration: underline;
     text-decoration-color: var(--border-color);
@@ -325,39 +409,64 @@
     outline-offset: 3px;
   }
 
-  /* Portrait card on narrow, upright screens; short landscape viewports keep it horizontal */
-  @media (max-width: 40rem) and (orientation: portrait) {
-    .card-stage {
-      width: min(100%, 24rem, calc((100svh - var(--card-reserved, 6rem)) * 55 / 85));
-    }
+  .actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: flex-end;
+  }
 
-    .card-inner {
-      aspect-ratio: 55 / 85;
-    }
+  /* Thickness: outward-facing strips, so at most one face and two edges ever face the viewer */
+  .edge {
+    position: absolute;
+    pointer-events: none;
+    background: var(--edge);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
 
-    .name {
-      font-size: clamp(1.5rem, 10.5cqi, 2.75rem);
-    }
+  .edge-left,
+  .edge-right {
+    inset-block: 0;
+    width: var(--card-depth);
+  }
 
-    .discipline {
-      font-size: clamp(1rem, 5cqi, 1.375rem);
-    }
+  .edge-top,
+  .edge-bottom {
+    inset-inline: 0;
+    height: var(--card-depth);
+  }
 
-    .back-name {
-      font-size: clamp(1rem, 5cqi, 1.3rem);
-    }
+  .edge-left {
+    left: calc(var(--card-depth) / -2);
+    transform: rotateY(-90deg);
+  }
 
-    dd {
-      font-size: clamp(1rem, 4.6cqi, 1.25rem);
-    }
+  .edge-right {
+    right: calc(var(--card-depth) / -2);
+    transform: rotateY(90deg);
+  }
+
+  .edge-top {
+    top: calc(var(--card-depth) / -2);
+    transform: rotateX(90deg);
+    background: var(--edge-lit);
+  }
+
+  .edge-bottom {
+    bottom: calc(var(--card-depth) / -2);
+    transform: rotateX(-90deg);
+    background: var(--edge-shade);
   }
 
   /* No rotation: the faces crossfade instead of flipping */
   @media (prefers-reduced-motion: reduce) {
-    .card-inner,
-    .card-inner.is-flipped {
-      transform: none;
+    .card-stage {
       transition: none;
+    }
+
+    .card-inner {
+      transform: none;
     }
 
     .face,
@@ -375,20 +484,31 @@
         opacity 0.15s ease,
         visibility 0s linear 0.15s;
     }
+
+    .edge {
+      display: none;
+    }
   }
 
   @media (forced-colors: active) {
     .card-shadow,
-    .face::after {
+    .face.back::after,
+    .edge {
       display: none;
     }
 
     .face {
-      border-color: CanvasText;
+      border: 1px solid CanvasText;
     }
 
-    hr {
-      border-top-color: CanvasText;
+    .face.back {
+      background-image: none;
+    }
+
+    .flip-hit:focus-visible,
+    .front .flip-hit:focus-visible {
+      outline-color: Highlight;
+      box-shadow: none;
     }
   }
 </style>

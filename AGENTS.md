@@ -5,7 +5,7 @@
 - **Project Name:** `josis-art` (Josi's Art)
 - **Live URL:** [https://josis.art](https://josis.art)
 - **Repository:** `git@gitlab.com:m4r1vs/JosisArt.git` (`master` branch)
-- **Current Status:** The landing page (`/`) is a flippable business card for the artist **Josepha Katharina Espírito Santo** (front: name + discipline; back: email + Instagram `https://www.instagram.com/josis.atelier/`), with a 3D tilt effect. `/demo` is a **frozen prototype** of the gallery design system ("Reforma 1969" white-cube look) and keeps its own older copy ("Josi's Art"); do not update it when changing the site's identity. Both pages are fully translated (`en` / `de`). Technical identifiers keep the `josis` names (domain `josis.art`, package `josis-art`, repo).
+- **Current Status:** The landing page (`/`) is a flippable business card for the artist **Josepha Katharina Espírito Santo** (front: a full-bleed artwork, `src/lib/assets/card/card-image.png`; back: name, email + Instagram `https://www.instagram.com/josis.atelier/` on paper), with 3D tilt, swipe-to-flip, an intro "almost flip" hint and ~0.4 mm card thickness. `/demo` is a **frozen prototype** of the gallery design system ("Reforma 1969" white-cube look) and keeps its own older copy ("Josi's Art"); do not update it when changing the site's identity. Both pages are fully translated (`en` / `de`). Technical identifiers keep the `josis` names (domain `josis.art`, package `josis-art`, repo).
 
 ---
 
@@ -63,11 +63,14 @@
 │   ├── lib/
 │   │   ├── assets/
 │   │   │   ├── art/              # Sample artwork (art-1..3.jpeg, video-1.mp4) used by /demo
+│   │   │   ├── card/             # card-image.png: business-card front artwork (imported with ?enhanced)
 │   │   │   └── fonts/Reforma1969/ # Self-hosted Reforma 1969 woff2 files (400/700, normal/italic)
 │   │   ├── tilt.svelte.ts        # `tilt()` attachment (orientation → pointer/touch fallback) + iOS `motion` permission state
+│   │   ├── swipe.ts              # `swipe()` attachment: horizontal touch/pen swipe with live drag + flick detection
+│   │   ├── flip-hint.ts          # `flipHint()` attachment: once-per-load "almost flip" intro animation
 │   │   ├── components/
 │   │   │   ├── index.ts          # Public exports: Button, GalleryImage, GalleryVideo, LanguageSwitcher
-│   │   │   ├── BusinessCard.svelte # INTERNAL (not exported, import by path): flippable tilting card used on `/`
+│   │   │   ├── BusinessCard.svelte # INTERNAL (not exported, import by path): flippable tilting card used on `/` (artwork front, paper back)
 │   │   │   ├── Button.svelte     # <button> or <a> (when `href` is set); `secondary`, `disabled` variants; bindable `ref`
 │   │   │   ├── GalleryFigure.svelte # INTERNAL (not exported): shared figure / frame / placard markup + CSS
 │   │   │   ├── GalleryImage.svelte  # Artwork image (enhanced `Picture` or URL string) inside GalleryFigure
@@ -77,7 +80,7 @@
 │   └── routes/
 │       ├── +layout.server.ts     # Exposes `origin` (`env.ORIGIN || url.origin`)
 │       ├── +layout.svelte        # Fonts, design tokens (light/dark + data-theme override), reset, wall texture, default <title>
-│       ├── +page.svelte          # Landing page: <BusinessCard />, SEO head (canonical, hreflang, Open Graph), footer
+│       ├── +page.svelte          # Landing page: visually hidden <h1> (name), <BusinessCard />, SEO head (canonical, hreflang, Open Graph), footer
 │       └── demo/
 │           └── +page.svelte      # Design-system prototype: components, type specimens, color swatches, theme toggle
 ├── static/
@@ -111,7 +114,7 @@
 - **Usage in Components:** Import `{ m } from "$lib/paraglide/messages.js"` and call message functions (e.g., `m["wip.title"]()`, `m["demo.room_label"]({ number: "I" })`). Components in `src/lib/components/` may import `m` directly (e.g. `GalleryVideo` uses `video.*`).
 - **Message Groups (`messages/{en,de}.json`, nested JSON → dotted keys):**
   - `site.*` — identity values used across pages (`site.name`, `site.email`, `site.instagram_handle`); **identical in both locales**, kept as messages so they are editable in the JSON. Inject them into other messages via parameters (e.g. `m["card.meta_description"]({ name: m["site.name"]() })`).
-  - `card.*` — landing page business card (`/`) and its meta description
+  - `card.*` — landing page business card (`/`): meta description, artwork alt text, contact labels, the flip buttons' accessible names, "Enable motion"
   - `demo.*` — `/demo` page (titles, labels, sample copy, `aria-label`s)
   - `video.*` — `GalleryVideo` Play/Pause labels and default accessible name
   - `nav.*` — shared navigation (`nav.language` = language switcher `aria-label`)
@@ -119,7 +122,7 @@
   - Every user-visible string *and* every `aria-label` / `<title>` must be a message, added to **both** `en.json` and `de.json` (a missing `de` key silently falls back to English).
   - Keep markup out of messages: render inline elements next to the message instead (e.g. `{m["demo.variant_with"]()} <code>infoText</code>`); do not use `{@html}`.
   - The artist's name, email and Instagram handle live in `site.*`. Never hard-code them in markup or repeat them in new messages; pass them as parameters (`{name}`). Known exception: the old "Josi's Art" strings in `demo.*`, because `/demo` is a frozen prototype.
-  - `aria-label`s must **start with the element's visible text** (WCAG 2.5.3 Label in Name), e.g. visible "Turn over" → label "Turn over to the front".
+  - `aria-label`s must **start with the element's visible text** (WCAG 2.5.3 Label in Name), e.g. visible "Contact" → label "Contact: show details". Buttons without visible text (like the card's `.flip-hit`) just need a descriptive label.
   - Not translated: language autonyms in the switcher, "Instagram", artwork titles (e.g. "Familienportrait", "Lammsbräu"), font cut names, CSS token names, catalog numbers ("Fig. 01").
   - Avoid `ß` in strings rendered with `text-transform: uppercase` (it becomes "SS"); use non-breaking spaces (`\u00a0`) in measurements like `120 × 95 cm`.
 
@@ -143,19 +146,24 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
 - **Spacing & layout:** `--space-xs` `0.375rem`, `--space-sm` `0.75rem`, `--space-md` `1.5rem`, `--space-lg` `3rem`, `--space-xl` `5rem`; `--max-width-gallery` `1120px`.
 - **Accessibility conventions:** `:focus-visible` outlines use `--accent-color` (2px, offset); components provide `@media (forced-colors: active)` fallbacks; `GalleryVideo` only autoplays when `prefers-reduced-motion` is not set and always offers a Play/Pause control.
 
-### 4.4 Landing Page: Business Card, Flip & Tilt
-- **`BusinessCard.svelte`** layering (one transform per element; mixing them is the usual failure):
-  `.card-stage` (`{@attach tilt()}`, `perspective`, `container-type: inline-size`, sizing) → `.card-shadow` (separate, does not flip) + `.card-tilt` (`rotateX/Y(var(--tilt-*))`) → `.card-inner` (`rotateY(180deg)` when flipped, grid) → two `.face`s stacked via `grid-area: 1 / 1` so the taller face sets the height.
+### 4.4 Landing Page: Business Card, Flip, Swipe & Tilt
+- **Card content:** portrait 55:85 on every viewport. Front = only the artwork (`<enhanced:img>`, `object-fit: cover`, eager + `fetchpriority="high"`, a pink/orange gradient placeholder while it loads). Back = name, email, Instagram (+ the iOS "Enable motion" button) on paper. The page's `<h1>` (the name) is visually hidden in `+page.svelte`, because the back face is `inert` until turned.
+- **Layering** in `BusinessCard.svelte` (one transform per element; mixing them is the usual failure):
+  `.card-stage` (attachments `tilt()`, `swipe()`, `flipHint()`; `perspective`; `container-type: inline-size`; sizing; angle custom properties) → `.card-shadow` (separate, does not flip) + `.card-tilt` (`rotateX/Y(var(--tilt-*))`) → `.card-inner` (`rotateY(var(--card-angle))`, grid) → two `.face`s (stacked via `grid-area: 1 / 1`) + four `.edge` strips.
   - Never put `opacity < 1`, `filter` or non-visible `overflow` on `.card-tilt` / `.card-inner`; it flattens `preserve-3d`. Faces are leaves and may use `overflow: clip`.
-  - Faces are offset by `translateZ(0.5px)` (Safari z-fighting); the hidden face is `inert` + `pointer-events: none`. Focus follows to the visible face's flip button (after `await tick()`) only if focus was on the card.
-  - Shadow and sheen move only via `transform` driven by `--tilt-nx` / `--tilt-ny` (no repaints per frame).
-  - Sizing: horizontal 85:55, portrait 55:85 at `(max-width: 40rem) and (orientation: portrait)`; width is limited by `100svh - var(--card-reserved)` (set by the page) so `/` never scrolls; text uses `clamp(<rem>, <n>cqi, <max>)`.
-  - Clicking empty card area also flips (ignored on links/buttons, drags > 8px, double-clicks, text selection).
+- **Angle model:** registered properties `@property --flip-angle` / `--hint-angle` (`<angle>`) live on `.card-stage`; `--card-angle` = their sum. `--flip-angle` = `turns · 180° + dragAngle` (inline style), transitioned on the stage (0.7s; 80ms while dragging). `turns` accumulates (±1 per flip), so a swipe always turns the card the way the finger moves; the visible face is the parity of `turns`.
+- **Flipping:** each face is covered by a transparent full-face `<button class="flip-hit">` (labels `card.show_back_label` / `card.show_front_label`; the back's is last in DOM order; links and `.actions` sit above it with `z-index: 2`). There are intentionally **no visible flip buttons**. Clicks are ignored after drags > 8px, double-clicks and text selections; keyboard clicks (`detail === 0`) always flip. The hidden face is `inert` + `pointer-events: none`. If focus was on the card, it moves to the email link (back) or the front button (front) after `await tick()`.
+- **`swipe.ts`:** touch/pen only (mouse uses click). 8px slop, then horizontal axis lock (|dx| > 1.5·|dy|), pointer capture, live `onDrag` (card follows the finger), commit on release past half the width or on a flick (≥ 0.5 px/ms, ≥ 30px), otherwise spring back. A second pointer (pinch) cancels. The click following a swipe is suppressed (capture-phase blocker).
+- **`flip-hint.ts`:** once per page load, ~0.7 s after the artwork decodes (max 1.5 s wait, waits while the tab is hidden), animates `--hint-angle` with WAAPI (peak `PEAK` = 65°, then a smaller second swing, 2.6 s). Skipped under reduced motion, without `CSS.registerProperty`, or once the visitor pressed a pointer/key or flipped; an interaction mid-hint eases back to 0 in 200ms.
+- **White-box fix / shadow:** the shadow is a filled, blurred rectangle (an outer `box-shadow` leaves an unpainted hole that showed mid-flip), moved via `transform` by `--tilt-n*` and scaled by `|cos(--card-angle)|` so it narrows with the card. `filter` is fine there (outside the 3D chain). Face children, the artwork and pseudo-elements also get `backface-visibility: hidden` (WebKit doesn't hide composited descendants of a back-facing face).
+- **Thickness:** `--card-depth: clamp(2px, 0.8cqi, 4px)` (≈ 0.4 mm at card scale; never register it, `cqi` must resolve at the use site). Faces sit at `translateZ(±depth/2)`; four outward-facing, backface-hidden `.edge` strips (cream `--edge*` colours) close the sides. Mostly visible during the flip/hint.
+- **Paper back:** fixed paper/ink colours on `.card-stage` (`--paper`, `--ink`, `--ink-muted`, `--paper-accent`, `--paper-line`; dimmed paper in dark mode — a real card stays paper-coloured). `.face.back` re-maps the theme tokens (`--bg-color`, `--text-color`, `--accent-color`, …) to them, so links, focus rings and `Button` follow. The texture is an inline SVG (feTurbulence grain + fibres, tinted/transparent via feColorMatrix) on the face background; a soft sheen (`::after`, `z-index: -1`) drifts with the tilt. No sheen on the artwork.
+- **Sizing:** `width: min(100%, 22rem, max(14rem, (100svh - var(--card-reserved)) · 55/85))` (22rem keeps the 650px source sharp on 2× screens); short landscape phones scroll below the 14rem floor. Text uses `clamp(<rem>, <n>cqi, <max>)`.
+- **Reduced motion:** no tilt, no hint, no flip transition/rotation; faces crossfade, edges hidden; swipes still flip. **Forced colors:** shadow, sheen, edges and paper texture hidden; `CanvasText` borders.
 - **`tilt.svelte.ts`**: writes `--tilt-x` / `--tilt-y` (deg) and `--tilt-nx` / `--tilt-ny` (−1…1) on its node.
   - Input priority: `deviceorientation` (only non-null readings count) → mouse/pen position across the viewport → touch position while a finger is down on the card (`touch-action: pinch-zoom`).
   - Orientation: neutral position is a wrapped exponential moving average (re-centres in ~2 s), deltas clamped to ±25° → ±10° tilt, gimbal-lock fade near ±90°, axes mapped by `screen.orientation.angle` (fallback `window.orientation`), 0.3° dead zone; the rAF loop stops once settled.
   - iOS: `motion.permission` is `"prompt"` only when `DeviceOrientationEvent.requestPermission` exists **and** `(any-pointer: coarse)` matches (desktop Chrome also exposes `requestPermission`). The card then shows an "Enable motion" button on the back that calls `requestOrientationPermission()` synchronously in the click handler. Any valid reading flips the state to `"granted"`.
-  - `prefers-reduced-motion: reduce`: no tilt, and the flip becomes a crossfade.
 
 ### 4.5 Development Server Notes
 - `vite.config.ts` uses filesystem polling (`usePolling: true`, `interval: 100`, ignoring `**/.direnv/**`) for reliable HMR across environments.
