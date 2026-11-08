@@ -1,17 +1,25 @@
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import { clickGuard } from "$lib/click-guard";
+  import { code128 } from "$lib/code128";
   import { m } from "$lib/paraglide/messages.js";
   import { swipe } from "$lib/swipe";
 
   interface Props {
     /** Text of the sticker on the back of the frame (the artwork's name) */
     label: string;
+    /** The back: a picture frame's (raw wood, plywood, hanger) or a flat-screen television's */
+    back?: "wood" | "television";
     /** The front: the framed artwork (GalleryFigure's `.artwork-stage`) */
     children: Snippet;
+    /** A control on the television's back (the film's Play / Pause button); only with `television` */
+    backAction?: Snippet;
   }
 
-  let { label, children }: Props = $props();
+  let { label, back = "wood", children, backAction }: Props = $props();
+
+  // The rating label's barcode really encodes the name (Code 128)
+  const barcode = $derived(back === "television" ? code128(label) : undefined);
 
   const id = $props.id();
 
@@ -59,6 +67,7 @@
 <div
   class="turn-stage"
   class:is-dragging={dragging}
+  class:is-television={back === "television"}
   style:--turn-angle="{turns * 180 + dragAngle}deg"
   {@attach swipe({ onDrag, onRelease })}
 >
@@ -76,10 +85,33 @@
       ></button>
     </div>
 
-    <!-- The back of the frame: raw-wood moulding, plywood backing, hanger and a name sticker -->
+    <!-- The back of the frame (raw-wood moulding, plywood backing, hanger) or of a television
+         (black plastic, raised housing with vents, wall mount and connections), with the name on
+         a sticker (the television's rating label adds a barcode of it) -->
     <div class="turn-face back" class:is-hidden={!flipped} inert={!flipped}>
-      <span class="hanger" aria-hidden="true"></span>
-      <p class="sticker" id="{id}-label">{label}</p>
+      {#if back === "television"}
+        <span class="tv-housing" aria-hidden="true">
+          <span class="tv-vents"></span>
+          <span class="tv-mount"></span>
+          <span class="tv-ports"></span>
+        </span>
+      {:else}
+        <span class="hanger" aria-hidden="true"></span>
+      {/if}
+      <p class="sticker" id="{id}-label">
+        {label}
+        {#if barcode}
+          <svg
+            class="barcode"
+            style:--modules={barcode.width}
+            viewBox="0 0 {barcode.width} 1"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path d={barcode.path} />
+          </svg>
+        {/if}
+      </p>
       <button
         type="button"
         class="flip-hit"
@@ -90,6 +122,11 @@
         onpointercancel={guard.onpointercancel}
         onclick={onFlipClick}
       ></button>
+      <!-- After the turn button (which takes focus when the frame is turned), so Tab reaches it next;
+           above it, so it takes its own clicks -->
+      {#if backAction && back === "television"}
+        <div class="back-action">{@render backAction()}</div>
+      {/if}
     </div>
 
     <!-- Frame depth: a Y-axis turn only ever shows the left and right sides -->
@@ -108,6 +145,8 @@
     --sticker-ink: #24201b;
     /* Plywood grain: wide tile (wider than any frame, so no visible repeat), stretched noise */
     --plywood-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='400'%3E%3Cfilter id='p' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.2' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .16 0 0 0 1.25 -.5'/%3E%3C/filter%3E%3Cfilter id='g' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .15 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    /* Colour of the edges' back half (where they meet the back) */
+    --edge-back: var(--wood-shade);
     /* A frame is a few centimetres deep */
     --frame-depth: clamp(6px, 3cqi, 16px);
 
@@ -234,12 +273,155 @@
       0 2px 6px -2px rgb(40 28 16 / 0.35);
   }
 
+  /* Films: the back of a flat-screen television. Fixed colours: black plastic in both themes */
+  .turn-stage.is-television {
+    --tv-rim: #19191b;
+    --tv-shell: #2a2a2d;
+    --tv-shell-hi: #36363a;
+    --tv-shell-lo: #1f1f21;
+    --tv-hole: #060607;
+    --tv-label: #e4e3de;
+    --tv-label-ink: #1d1d1f;
+    /* Matte plastic: sparse light specks */
+    --tv-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='t' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 -0.22'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23t)'/%3E%3C/svg%3E");
+    --edge-back: var(--tv-rim);
+  }
+
+  .is-television .turn-face.back {
+    border: max(3px, calc(var(--frame-width, 6px) * 0.8)) solid var(--tv-rim);
+    background:
+      var(--tv-texture) 0 0 / 160px 160px,
+      linear-gradient(var(--tv-shell-hi), var(--tv-shell) 45%, var(--tv-shell-lo));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 0 0 1px rgb(0 0 0 / 0.5),
+      var(--frame-shadow);
+  }
+
+  /* The raised rear housing, lit from above */
+  .tv-housing {
+    position: absolute;
+    inset: 14% 15% 12%;
+    border-radius: clamp(4px, 2cqi, 14px);
+    background:
+      var(--tv-texture) 0 0 / 160px 160px,
+      linear-gradient(var(--tv-shell-hi), var(--tv-shell) 60%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      inset 0 -1px 0 rgb(0 0 0 / 0.45),
+      0 2px 3px rgb(0 0 0 / 0.35),
+      0 6px 14px -6px rgb(0 0 0 / 0.55);
+  }
+
+  /* Two rows of ventilation slots along the top */
+  .tv-vents {
+    --slots: repeating-linear-gradient(
+      90deg,
+      var(--tv-hole) 0 clamp(2px, 0.45cqi, 4px),
+      transparent 0 clamp(5px, 1.25cqi, 10px)
+    );
+    position: absolute;
+    inset: 9% 12% auto;
+    height: 13%;
+    background:
+      var(--slots) top / 100% 36% no-repeat,
+      var(--slots) bottom / 100% 36% no-repeat;
+  }
+
+  /* Wall mount (VESA): four threaded holes */
+  .tv-mount {
+    --hole-size: clamp(8px, 2.2cqi, 18px);
+    --hole: radial-gradient(
+      circle closest-side,
+      var(--tv-hole) 50%,
+      #44444a 58% 82%,
+      transparent 90%
+    );
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 30%;
+    height: 30%;
+    translate: -50% -50%;
+    background:
+      var(--hole) left top / var(--hole-size) var(--hole-size) no-repeat,
+      var(--hole) right top / var(--hole-size) var(--hole-size) no-repeat,
+      var(--hole) left bottom / var(--hole-size) var(--hole-size) no-repeat,
+      var(--hole) right bottom / var(--hole-size) var(--hole-size) no-repeat;
+  }
+
+  /* Recessed connection panel: a row of HDMI-like sockets and a round power socket */
+  .tv-ports {
+    position: absolute;
+    right: 6%;
+    bottom: 11%;
+    width: 24%;
+    height: 11%;
+    border-radius: 2px;
+    background:
+      linear-gradient(var(--tv-hole) 0 0) 10% 50% / 17% 36% no-repeat,
+      linear-gradient(var(--tv-hole) 0 0) 34% 50% / 17% 36% no-repeat,
+      linear-gradient(var(--tv-hole) 0 0) 58% 50% / 17% 36% no-repeat,
+      radial-gradient(circle closest-side, var(--tv-hole) 70%, transparent 85%) 88% 50% / 12% 56%
+        no-repeat,
+      #1c1c1e;
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.7),
+      0 1px 0 rgb(255 255 255 / 0.06);
+  }
+
+  /* The name on the rating label, with a barcode beneath */
+  .is-television .sticker {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    left: 20%;
+    bottom: 15.5%;
+    max-width: 34%;
+    padding: clamp(0.3rem, 1.3cqi, 0.6rem) clamp(0.45rem, 1.9cqi, 0.8rem);
+    rotate: none;
+    border-radius: 1px;
+    background: var(--tv-label);
+    color: var(--tv-label-ink);
+    font-family: var(--font-mono);
+    font-size: clamp(0.625rem, 1.8cqi, 0.875rem);
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-align: start;
+    text-transform: uppercase;
+    box-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+  }
+
+  /* Bar width follows the frame (one module ≈ 0.2% of its width); quiet zones are included */
+  .barcode {
+    display: block;
+    width: calc(var(--modules) * clamp(0.75px, 0.2cqi, 1.5px));
+    max-width: 100%;
+    height: 1.7em;
+    margin-top: 0.4em;
+    fill: currentColor;
+    shape-rendering: crispEdges;
+  }
+
+  /* Next to the connection panel, above the turn button. Its own compositing layer: hover, press
+     and label changes then repaint only the control, not a patch of the textured back (which,
+     rotated in 3D, left 1px seams beside it) */
+  .back-action {
+    position: absolute;
+    right: 20%;
+    bottom: 31%;
+    z-index: 2;
+    will-change: transform;
+  }
+
   .edge {
     position: absolute;
     inset-block: 0;
     width: var(--frame-depth);
     pointer-events: none;
-    background: linear-gradient(90deg, var(--frame-lo), var(--frame-mid) 35%, var(--wood-shade));
+    background: linear-gradient(90deg, var(--frame-lo), var(--frame-mid) 35%, var(--edge-back));
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
   }
@@ -284,11 +466,13 @@
 
   @media (forced-colors: active) {
     .edge,
-    .hanger {
+    .hanger,
+    .tv-housing {
       display: none;
     }
 
-    .turn-face.back {
+    .turn-face.back,
+    .is-television .turn-face.back {
       border: 1px solid CanvasText;
       background: Canvas;
       box-shadow: none;

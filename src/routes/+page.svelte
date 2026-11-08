@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import type { Picture } from "vite-imagetools";
-  import { GalleryImage, GalleryVideo, LanguageSwitcher } from "$lib/components";
+  import { GalleryImage, GalleryVideo } from "$lib/components";
   import BusinessCard from "$lib/components/BusinessCard.svelte";
   import { m } from "$lib/paraglide/messages.js";
   import { baseLocale, getLocale, locales, type Locale } from "$lib/paraglide/runtime";
@@ -59,10 +59,10 @@
   const printRatio = frameRatio(prints);
 
   // Rendered artwork width inside frame + mat (≈ 83% of the column): the hero frame is at most
-  // 22rem wide; paintings two columns from 640px, prints three from 1000px (two otherwise), one
-  // column (max 26rem) on phones
+  // 29rem wide (the paintings' size); paintings two columns from 640px, prints three from 1000px
+  // (two otherwise), one column (max 26rem) on phones
   const untitled = m["work.untitled"]();
-  const heroSizes = "(min-width: 480px) 292px, 70vw";
+  const heroSizes = "(min-width: 560px) 385px, 80vw";
   const paintingSizes = "(min-width: 1120px) 392px, (min-width: 640px) 36vw, 80vw";
   const printSizes =
     "(min-width: 1120px) 252px, (min-width: 1000px) 24vw, (min-width: 640px) 36vw, 80vw";
@@ -74,17 +74,6 @@
   const origin = $derived(page.data.origin ?? page.url.origin);
   const urlFor = (target: Locale) => localizedUrl(origin, "/", target);
   const canonical = $derived(urlFor(locale));
-
-  let hero = $state<HTMLElement>();
-
-  /** "Contact": scroll back up smoothly, so the card visibly flies back in */
-  function toContact(event: MouseEvent) {
-    if (!hero || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    event.preventDefault();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    // Like following the fragment: sequential focus continues from the card
-    hero.focus({ preventScroll: true });
-  }
 </script>
 
 <svelte:head>
@@ -112,16 +101,17 @@
     <!-- The name is printed on the back, which turns inert whenever the artwork is shown -->
     <h1 class="visually-hidden">{name}</h1>
 
-    <!-- Scrolling throws the card out the way it flew in and reveals the first picture beneath -->
-    <div class="hero" id="contact" tabindex="-1" bind:this={hero} {@attach scrollThrow()}>
-      <!-- `/#work` (the old /work URL redirects here) lands where the frame is fully revealed -->
-      <span id="work" class="work-anchor" aria-hidden="true"></span>
-
+    <!-- Scrolling throws the card out the way it flew in, while the first picture scrolls up
+         beneath it -->
+    <div class="hero" id="contact" {@attach scrollThrow()}>
       <div class="hero-view">
         <div class="card-throw">
           <BusinessCard />
         </div>
+      </div>
 
+      <!-- `/#work` (the old /work URL redirects here) lands with the frame centred on screen -->
+      <div class="hero-frame-view" id="work">
         <div class="hero-frame">
           <GalleryImage
             src={heroPainting.src}
@@ -183,21 +173,9 @@
       </section>
     </div>
   </main>
-
-  <footer class="page-footer">
-    <a href="#contact" onclick={toContact}>{m["work.contact_link"]()}</a>
-    <LanguageSwitcher />
-  </footer>
 </div>
 
 <style>
-  /* Animated by the scroll timeline (or scroll-throw.ts), see the hero rules below */
-  @property --hero-progress {
-    syntax: "<number>";
-    inherits: true;
-    initial-value: 0;
-  }
-
   .landing {
     /* Block padding of the hero view plus some air; keeps the card within one screen */
     --card-reserved: 5rem;
@@ -210,105 +188,130 @@
 
   /* Hero, static layout (reduced motion): the card fills the first screen, the framed first
      picture follows beneath it in the normal flow */
-  .hero {
-    position: relative;
-  }
-
-  .hero:focus {
-    outline: none;
-  }
-
-  .work-anchor {
-    position: absolute;
-    top: 100svh;
-    left: 0;
+  .hero-view,
+  .hero-frame-view {
+    display: grid;
+    place-items: center;
+    padding: var(--space-md) clamp(1rem, 4vw, 2rem);
   }
 
   .hero-view {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-inline: clamp(1rem, 4vw, 2rem);
+    min-height: 100vh;
+    min-height: 100svh;
   }
 
+  /* Full width: the card is an inline-size container (no intrinsic width), so a shrink-to-fit
+     wrapper would collapse it */
   .card-throw {
     display: flex;
     justify-content: center;
-    align-items: center;
     width: 100%;
-    min-height: 100vh;
-    min-height: 100svh;
-    padding-block: var(--space-md);
   }
 
-  /* About the card's footprint (its width; the frame fits within its height) */
+  /* As large as the paintings that follow (clearly larger than the card), within one screen */
   .hero-frame {
-    width: min(100%, 22rem, max(14rem, calc((100svh - var(--card-reserved)) * 0.72)));
-    padding-block: var(--space-md);
+    width: min(100%, 29rem, max(14rem, calc((100svh - var(--card-reserved)) * 0.7)));
   }
 
-  /* Scrubbed layout: the view sticks for one screen of scrolling, during which the card is
-     thrown up and off (the inverse of its fly-in, accelerating like a throw) and the frame
-     settles in beneath it; then the frame scrolls on with the gallery */
+  /* Scrubbed layout: the card's view sticks for one screen of scrolling, during which the card
+     is thrown up and off (the inverse of its fly-in) and shrinks away into the room, while the
+     frame's view scrolls up beneath it like the rest of the page and the wall zooms in. At the
+     end of that screen the frame is centred (where `/#work` lands), then everything scrolls on */
   @media (prefers-reduced-motion: no-preference) {
-    .hero {
-      /* Thrown over the first 75% of the sticky range, so the frame rests fully revealed for a
-         moment (that is where `/#work` lands) */
-      --throw: clamp(0, var(--hero-progress) / 0.75, 1);
-      height: 200vh;
-      height: 200svh;
-    }
-
     .hero-view {
       position: sticky;
       top: 0;
-      display: grid;
-      place-items: center;
+      z-index: 1;
       height: 100vh;
       height: 100svh;
+      /* The view covers the frame scrolling up beneath it: only the card takes pointer input */
+      pointer-events: none;
     }
 
-    .hero-view > * {
-      grid-area: 1 / 1;
+    .card-throw > :global(*) {
+      pointer-events: auto;
     }
 
+    .hero-frame-view {
+      min-height: 100vh;
+      min-height: 100svh;
+    }
+
+    /* Keyframes of the animated properties themselves (not a progress custom property), so the
+       compositor can run them in step with scrolling instead of restyling the card every frame.
+       Names are global and share the `hero-` prefix, which scroll-throw.ts looks for */
     .card-throw {
-      position: relative;
-      z-index: 1;
-      translate: 0 calc(var(--throw) * var(--throw) * (-100vh - 100%));
-      rotate: calc(var(--throw) * -7deg);
+      animation:
+        hero-card-throw linear both,
+        hero-card-recede linear both;
     }
 
-    .hero-frame {
-      opacity: clamp(0, (var(--throw) - 0.2) / 0.6, 1);
-      scale: calc(0.96 + 0.04 * clamp(0, (var(--throw) - 0.1) / 0.8, 1));
-      translate: 0 calc((1 - clamp(0, (var(--throw) - 0.1) / 0.8, 1)) * 0.75rem);
+    :global(body:has(.landing)::before) {
+      animation: hero-wall-zoom linear both;
     }
 
-    /* The `animation` shorthand resets the timeline, so it comes first */
+    /* The `animation` shorthand resets the timeline and range, so they come after it */
     @supports (animation-timeline: scroll()) {
-      .hero {
-        animation: hero-progress linear both;
+      .card-throw,
+      :global(body:has(.landing)::before) {
         animation-timeline: scroll(root);
         animation-range: 0 100svh;
       }
     }
 
-    /* Without scroll-driven animations or JavaScript nothing moves the card: show the frame */
+    /* Elsewhere scroll-throw.ts scrubs the paused animations (1s = the whole screen of
+       scrolling); without JavaScript they stay at rest and the frame still scrolls into view */
     @supports not (animation-timeline: scroll()) {
-      .hero:not([data-throw="js"]) .hero-frame {
-        opacity: 1;
+      .card-throw,
+      :global(body:has(.landing)::before) {
+        animation-duration: 1s;
+        animation-play-state: paused;
       }
     }
   }
 
-  @keyframes hero-progress {
+  /* Thrown up and off like a throw (ease-in), tilting the way it flew in (`card-drop`). It
+     lingers, shrunk, above the painting rising beneath it and has left the screen at 85%, so the
+     frame rises alone into the centre for the rest. Half the view plus the card's own height
+     clears the top whatever the card's scale */
+  @keyframes -global-hero-card-throw {
     from {
-      --hero-progress: 0;
+      translate: 0 0;
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+    }
+
+    85%,
+    to {
+      translate: 0 calc(-50vh - 100%);
+      rotate: -7deg;
+    }
+  }
+
+  /* ... shrinking steadily as it goes, as if thrown away into the room, so mid-scroll a small card
+     hangs above the large painting rising beneath it */
+  @keyframes -global-hero-card-recede {
+    from {
+      scale: 1;
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    85%,
+    to {
+      scale: 0.55;
+    }
+  }
+
+  /* The wall texture zooms in meanwhile, as if stepping up to the painting (only ever up, so the
+     fixed layer never shows its edges); it stays zoomed for the rest of the page */
+  @keyframes -global-hero-wall-zoom {
+    from {
+      scale: 1;
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
 
     to {
-      --hero-progress: 1;
+      scale: 1.4;
     }
   }
 
@@ -356,39 +359,6 @@
     gap: var(--gap-row);
     max-width: 820px;
     margin: 0 auto;
-  }
-
-  /* Same content width as the gallery */
-  .page-footer {
-    width: min(100% - 2 * var(--gallery-pad), var(--max-width-gallery) - 2 * var(--gallery-pad));
-    margin: 0 auto;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 1rem 2rem;
-    padding-block: var(--space-md) clamp(1.5rem, 4vw, 3rem);
-    border-top: 1px solid var(--border-color);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted-color);
-  }
-
-  .page-footer a {
-    color: var(--text-color);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-
-  .page-footer a:hover {
-    color: var(--accent-color);
-  }
-
-  .page-footer a:focus-visible {
-    outline: 2px solid var(--accent-color);
-    outline-offset: 3px;
   }
 
   .visually-hidden {

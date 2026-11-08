@@ -58,7 +58,10 @@
       rgba(255, 255, 255, 0.35) 0%,
       rgba(216, 211, 198, 0.22) 100%
     );
-    --wall-grain-opacity-light: 0.04;
+    /* Painted drywall: a fine orange-peel relief (noise as a height map, lit from the top left),
+       mapped so flat paint is white and only the shading of the bumps darkens (multiply) */
+    --wall-texture-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='d' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.12' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-1.66'/%3E%3CfeFuncG type='linear' slope='3' intercept='-1.66'/%3E%3CfeFuncB type='linear' slope='3' intercept='-1.66'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23d%29'/%3E%3C/svg%3E");
+    --wall-grain-opacity-light: 0.06;
     --wall-grain-blend-light: multiply;
     /* Picture frame (GalleryFigure `pictureFrame`): moulding lit from above, mat, wall shadow */
     --frame-hi-light: #45413b;
@@ -81,7 +84,10 @@
       rgba(255, 250, 240, 0.03) 0%,
       rgba(0, 0, 0, 0.35) 100%
     );
-    --wall-grain-opacity-dark: 0.035;
+    /* The same relief mapped the other way: flat paint is black, only the lit sides of the bumps
+       lighten the charcoal (screen) */
+    --wall-texture-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='d' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.12' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-2.48'/%3E%3CfeFuncG type='linear' slope='3' intercept='-2.48'/%3E%3CfeFuncB type='linear' slope='3' intercept='-2.48'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23d%29'/%3E%3C/svg%3E");
+    --wall-grain-opacity-dark: 0.06;
     --wall-grain-blend-dark: screen;
     --frame-hi-dark: #57534c;
     --frame-mid-dark: #3d3a35;
@@ -98,6 +104,7 @@
     --border-color: var(--border-color-light);
     --accent-color: var(--accent-color-light);
     --wall-vignette: var(--wall-vignette-light);
+    --wall-texture: var(--wall-texture-light);
     --wall-grain-opacity: var(--wall-grain-opacity-light);
     --wall-grain-blend: var(--wall-grain-blend-light);
     --frame-hi: var(--frame-hi-light);
@@ -106,9 +113,6 @@
     --mat-color: var(--mat-color-light);
     --mat-core: var(--mat-core-light);
     --frame-shadow: var(--frame-shadow-light);
-
-    /* Subtle Fine Plaster / Cotton Rag SVG Texture */
-    --wall-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
 
     /* Typography */
     --font-serif: "Reforma1969", Georgia, "Times New Roman", Times, serif;
@@ -135,6 +139,7 @@
       --border-color: var(--border-color-dark);
       --accent-color: var(--accent-color-dark);
       --wall-vignette: var(--wall-vignette-dark);
+      --wall-texture: var(--wall-texture-dark);
       --wall-grain-opacity: var(--wall-grain-opacity-dark);
       --wall-grain-blend: var(--wall-grain-blend-dark);
       --frame-hi: var(--frame-hi-dark);
@@ -161,6 +166,7 @@
     --border-color: var(--border-color-dark);
     --accent-color: var(--accent-color-dark);
     --wall-vignette: var(--wall-vignette-dark);
+    --wall-texture: var(--wall-texture-dark);
     --wall-grain-opacity: var(--wall-grain-opacity-dark);
     --wall-grain-blend: var(--wall-grain-blend-dark);
     --frame-hi: var(--frame-hi-dark);
@@ -202,7 +208,7 @@
       color 0.2s ease;
   }
 
-  /* Subtle plastered gallery wall grain strictly behind page content */
+  /* Painted drywall texture strictly behind page content (the landing page zooms it) */
   :global(body::before) {
     content: "";
     position: fixed;
@@ -211,7 +217,7 @@
     pointer-events: none;
     background-image: var(--wall-texture);
     background-repeat: repeat;
-    background-size: 240px 240px;
+    background-size: 300px 300px;
     opacity: var(--wall-grain-opacity);
     mix-blend-mode: var(--wall-grain-blend);
   }

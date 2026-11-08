@@ -176,8 +176,10 @@
     initial-value: 0deg;
   }
 
-  /* Sized against the viewport so the card fits one screen (above a 14rem floor); the page sets
-     --card-reserved to the height taken up by its padding, gaps and footer */
+  /* At most 16rem, so it stays a small object next to the framed paintings (and the 650px source
+     stays sharp on 2× screens); on short screens sized against the viewport so the card fits one
+     screen (above a 14rem floor). The page sets --card-reserved to the height taken up by its
+     padding, gaps and footer */
   .card-stage {
     --card-shadow-color: rgb(52 40 28 / 0.22);
     /* ≈ 0.4 mm at business-card scale (0.73% of the width), slightly exaggerated */
@@ -198,7 +200,7 @@
     position: relative;
     container-type: inline-size;
     perspective: 1200px;
-    width: min(100%, 22rem, max(14rem, calc((100svh - var(--card-reserved, 6.5rem)) * 55 / 85)));
+    width: min(100%, 16rem, max(14rem, calc((100svh - var(--card-reserved, 6.5rem)) * 55 / 85)));
     /* Horizontal one-finger pans drive the swipe (and the touch tilt); vertical pans scroll the
        page (they arrive as pointercancel) and pinch-zoom must keep working */
     touch-action: pan-y pinch-zoom;

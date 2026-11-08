@@ -19,10 +19,14 @@
      * or swipe). Only with `pictureFrame`
      */
     backLabel?: string;
+    /** What the turned frame shows: a wooden picture-frame back, or a television's back (films) */
+    back?: "wood" | "television";
     /** The artwork media; give the media element the `artwork-media` class */
     children: Snippet;
     /** Optional trailing control rendered at the end of the placard */
     placardAction?: Snippet;
+    /** A control on the back of a turnable `television` (instead of the placard) */
+    backAction?: Snippet;
   }
 
   let {
@@ -31,8 +35,10 @@
     framed = false,
     pictureFrame = false,
     backLabel,
+    back = "wood",
     children,
-    placardAction
+    placardAction,
+    backAction
   }: Props = $props();
 </script>
 
@@ -50,7 +56,7 @@
 
 <figure class="gallery-piece" class:is-framed={framed} class:is-picture-framed={pictureFrame}>
   {#if pictureFrame && backLabel !== undefined}
-    <TurnableFrame label={backLabel}>
+    <TurnableFrame label={backLabel} {back} {backAction}>
       {@render stage()}
     </TurnableFrame>
   {:else}

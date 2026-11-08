@@ -62,13 +62,46 @@
     return () => observer.disconnect();
   });
 
+  // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
+  const turnable = $derived(pictureFrame && backLabel !== undefined);
+
   function togglePlayback() {
     pausedByVisitor = !paused;
     paused = !paused;
   }
 </script>
 
-<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame} {backLabel}>
+{#snippet placardButton()}
+  <button type="button" class="playback-toggle" onclick={togglePlayback}>
+    {paused ? m["video.play"]() : m["video.pause"]()}
+  </button>
+{/snippet}
+
+<!-- A push button with an embossed label and a status light, on the television's back -->
+{#snippet casingButton()}
+  <button type="button" class="tv-button" class:is-playing={!paused} onclick={togglePlayback}>
+    <span class="tv-button-cap" aria-hidden="true"><span class="tv-button-icon"></span></span>
+    <!-- Both words share one cell, so the button keeps the longer one's width when the action
+         changes; the hidden one is left out of the accessible name -->
+    <span class="tv-button-label">
+      <span class:is-current={paused}>{m["video.play"]()}</span>
+      <span class:is-current={!paused}>{m["video.pause"]()}</span>
+    </span>
+    <span class="tv-led" aria-hidden="true"></span>
+  </button>
+{/snippet}
+
+<!-- Turned over, a film shows the back of a television rather than a wooden frame -->
+<GalleryFigure
+  {infoText}
+  {catalogNumber}
+  {framed}
+  {pictureFrame}
+  {backLabel}
+  back="television"
+  placardAction={turnable ? undefined : placardButton}
+  backAction={turnable ? casingButton : undefined}
+>
   <video
     bind:this={video}
     bind:paused
@@ -84,12 +117,6 @@
     preload="metadata"
     aria-label={computedAriaLabel}
   ></video>
-
-  {#snippet placardAction()}
-    <button type="button" class="playback-toggle" onclick={togglePlayback}>
-      {paused ? m["video.play"]() : m["video.pause"]()}
-    </button>
-  {/snippet}
 </GalleryFigure>
 
 <style>
@@ -119,5 +146,138 @@
   .playback-toggle:focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: 2px;
+  }
+
+  /* Casing button: a round rubber cap in a recessed well, lit from above; it sinks when pressed.
+     Sized with the frame (the figure is an inline-size container) */
+  .tv-button {
+    --cap: clamp(18px, 4cqi, 32px);
+    display: flex;
+    align-items: center;
+    gap: clamp(0.35rem, 1.2cqi, 0.6rem);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #8f8f95;
+    font-family: var(--font-mono);
+    font-size: clamp(0.5625rem, 1.4cqi, 0.75rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    text-transform: uppercase;
+    /* Moulded into the plastic */
+    text-shadow:
+      0 -1px 0 rgb(0 0 0 / 0.7),
+      0 1px 0 rgb(255 255 255 / 0.08);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tv-button-label {
+    display: grid;
+  }
+
+  .tv-button-label > span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+
+  .tv-button-label > .is-current {
+    visibility: visible;
+  }
+
+  .tv-button-cap {
+    display: grid;
+    place-items: center;
+    width: var(--cap);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, #505056, #2c2c30 65%, #222225);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.16),
+      inset 0 -1px 1px rgb(0 0 0 / 0.5),
+      0 2px 2px rgb(0 0 0 / 0.65),
+      0 0 0 clamp(2px, 0.5cqi, 4px) #121214,
+      0 0 0 calc(clamp(2px, 0.5cqi, 4px) + 1px) rgb(255 255 255 / 0.07);
+    transition:
+      translate 80ms ease,
+      box-shadow 80ms ease;
+  }
+
+  /* The action's symbol: two bars (pause) while playing, a triangle (play) while paused */
+  .tv-button-icon {
+    width: 38%;
+    aspect-ratio: 1;
+    background: #c4c4c9;
+    clip-path: polygon(18% 0, 100% 50%, 18% 100%);
+  }
+
+  .tv-button.is-playing .tv-button-icon {
+    clip-path: polygon(
+      8% 0,
+      38% 0,
+      38% 100%,
+      8% 100%,
+      8% 0,
+      62% 0,
+      92% 0,
+      92% 100%,
+      62% 100%,
+      62% 0
+    );
+  }
+
+  .tv-button:hover {
+    color: #a9a9af;
+  }
+
+  .tv-button:active .tv-button-cap {
+    translate: 0 1px;
+    background: radial-gradient(circle at 50% 35%, #46464b, #28282b 65%, #1f1f22);
+    box-shadow:
+      inset 0 1px 2px rgb(0 0 0 / 0.55),
+      0 1px 0 rgb(0 0 0 / 0.6),
+      0 0 0 clamp(2px, 0.5cqi, 4px) #121214,
+      0 0 0 calc(clamp(2px, 0.5cqi, 4px) + 1px) rgb(255 255 255 / 0.07);
+  }
+
+  .tv-button:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 4px;
+  }
+
+  /* Status light: green while the film plays */
+  .tv-led {
+    width: clamp(4px, 0.8cqi, 7px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #2b3a2d;
+    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.6);
+  }
+
+  .tv-button.is-playing .tv-led {
+    background: #5fe07a;
+    box-shadow:
+      0 0 4px 1px rgb(95 224 122 / 0.7),
+      inset 0 -1px 1px rgb(0 0 0 / 0.25);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tv-button-cap {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .tv-button {
+      padding: 0.25rem 0.5rem;
+      border: 1px solid ButtonText;
+      color: ButtonText;
+    }
+
+    .tv-button-cap,
+    .tv-led {
+      display: none;
+    }
   }
 </style>
