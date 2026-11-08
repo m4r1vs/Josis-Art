@@ -113,6 +113,15 @@
     height: auto;
     object-fit: contain;
     border: 1px solid var(--border-color);
+    /* While loading: an optional inline preview (`placeholder` prop, a background image on the
+       media element itself, so it covers exactly the artwork's box and never the mat band of a
+       `--frame-ratio` window), and no alt text painted over it (it stays in the accessibility
+       tree). The preview is blurred at build time: a CSS filter would give the media its own
+       compositor layer inside the turnable frame's 3D chain */
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    color: transparent;
   }
 
   .is-framed .artwork-stage :global(.artwork-media) {
@@ -151,7 +160,7 @@
     border: none;
   }
 
-  /* Placeholder while loading, and the cut edge of the mat around the window */
+  /* Fill under the preview while loading, and the cut edge of the mat around the window */
   .is-picture-framed .artwork-stage :global(img.artwork-media) {
     background-color: var(--surface-color);
     box-shadow: 0 0 0 1px var(--mat-core);

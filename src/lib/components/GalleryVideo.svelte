@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { m } from "$lib/paraglide/messages.js";
+  import { placeholderImage } from "$lib/placeholder";
   import GalleryFigure from "./GalleryFigure.svelte";
 
   interface Props {
@@ -24,6 +25,8 @@
     width?: number;
     /** Intrinsic video height (reserves layout space before metadata loads) */
     height?: number;
+    /** Tiny blurred preview as a data URI, shown behind the video until the poster has loaded */
+    placeholder?: string;
   }
 
   let {
@@ -36,7 +39,8 @@
     pictureFrame = false,
     backLabel,
     width,
-    height
+    height,
+    placeholder
   }: Props = $props();
 
   let video: HTMLVideoElement;
@@ -110,6 +114,9 @@
     {poster}
     {width}
     {height}
+    style:background-image={placeholder
+      ? placeholderImage(placeholder, width ?? 16, height ?? 9)
+      : undefined}
     loop
     muted
     playsinline

@@ -7,41 +7,72 @@
   import { baseLocale, getLocale, locales, type Locale } from "$lib/paraglide/runtime";
   import { scrollThrow } from "$lib/scroll-throw";
   import { localizedUrl, ogLocales } from "$lib/seo";
-  import paintingGlass from "$lib/assets/work/painting-glass.jpg?enhanced";
-  import paintingYellow from "$lib/assets/work/painting-yellow.jpg?enhanced";
-  import paintingSpoon from "$lib/assets/work/painting-spoon.jpg?enhanced";
-  import printLettering from "$lib/assets/work/print-lettering.jpg?enhanced";
-  import printEye from "$lib/assets/work/print-eye.jpg?enhanced";
-  import printTable from "$lib/assets/work/print-table.jpg?enhanced";
+  import paintingGlass from "$lib/assets/work/painting-glass.jpg?w=400;600;800;1200&enhanced";
+  import paintingGlassLqip from "$lib/assets/work/painting-glass.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
+  import paintingYellow from "$lib/assets/work/painting-yellow.jpg?w=400;600;800;1200&enhanced";
+  import paintingYellowLqip from "$lib/assets/work/painting-yellow.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
+  import paintingSpoon from "$lib/assets/work/painting-spoon.jpg?w=400;600;800;1200&enhanced";
+  import paintingSpoonLqip from "$lib/assets/work/painting-spoon.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
+  import printLettering from "$lib/assets/work/print-lettering.jpg?w=400;600;800;1200&enhanced";
+  import printLetteringLqip from "$lib/assets/work/print-lettering.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
+  import printEye from "$lib/assets/work/print-eye.jpg?w=400;600;800;1200&enhanced";
+  import printEyeLqip from "$lib/assets/work/print-eye.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
+  import printTable from "$lib/assets/work/print-table.jpg?w=400;600;800;1200&enhanced";
+  import printTableLqip from "$lib/assets/work/print-table.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
   import filmHands from "$lib/assets/work/film-hands.mp4";
-  import filmHandsPoster from "$lib/assets/work/film-hands-poster.jpg";
+  import filmHandsPoster from "$lib/assets/work/film-hands-poster.jpg?w=1280&quality=70&format=webp";
+  import filmHandsLqip from "$lib/assets/work/film-hands-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmKiss from "$lib/assets/work/film-kiss.mp4";
-  import filmKissPoster from "$lib/assets/work/film-kiss-poster.jpg";
+  import filmKissPoster from "$lib/assets/work/film-kiss-poster.jpg?w=1280&quality=70&format=webp";
+  import filmKissLqip from "$lib/assets/work/film-kiss-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmWhale from "$lib/assets/work/film-whale.mp4";
-  import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg";
+  import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg?w=1280&quality=70&format=webp";
+  import filmWhaleLqip from "$lib/assets/work/film-whale-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
 
-  type Artwork = { src: Picture; alt: string; title?: string };
-  type Film = { src: string; poster: string; label: string; title?: string };
+  type Artwork = { src: Picture; placeholder: string; alt: string; title?: string };
+  type Film = { src: string; poster: string; placeholder: string; label: string; title?: string };
 
   // Titles are artwork names (not translated), shown on a sticker on the back of each frame
   // ("Untitled" otherwise). The first picture hangs beneath the business card
-  const heroPainting: Artwork = { src: paintingGlass, alt: m["work.glass_alt"]() };
+  const heroPainting: Artwork = {
+    src: paintingGlass,
+    placeholder: paintingGlassLqip,
+    alt: m["work.glass_alt"]()
+  };
 
   const paintings: Artwork[] = [
-    { src: paintingYellow, alt: m["work.yellow_alt"]() },
-    { src: paintingSpoon, alt: m["work.spoon_alt"]() }
+    { src: paintingYellow, placeholder: paintingYellowLqip, alt: m["work.yellow_alt"]() },
+    { src: paintingSpoon, placeholder: paintingSpoonLqip, alt: m["work.spoon_alt"]() }
   ];
 
   const prints: Artwork[] = [
-    { src: printLettering, alt: m["work.lettering_alt"]() },
-    { src: printEye, alt: m["work.eye_alt"]() },
-    { src: printTable, alt: m["work.table_alt"]() }
+    { src: printLettering, placeholder: printLetteringLqip, alt: m["work.lettering_alt"]() },
+    { src: printEye, placeholder: printEyeLqip, alt: m["work.eye_alt"]() },
+    { src: printTable, placeholder: printTableLqip, alt: m["work.table_alt"]() }
   ];
 
   const films: Film[] = [
-    { src: filmHands, poster: filmHandsPoster, label: m["work.hands_label"](), title: "Hände" },
-    { src: filmKiss, poster: filmKissPoster, label: m["work.kiss_label"](), title: "Kuss" },
-    { src: filmWhale, poster: filmWhalePoster, label: m["work.whale_label"](), title: "Whale" }
+    {
+      src: filmHands,
+      poster: filmHandsPoster,
+      placeholder: filmHandsLqip,
+      label: m["work.hands_label"](),
+      title: "Hände"
+    },
+    {
+      src: filmKiss,
+      poster: filmKissPoster,
+      placeholder: filmKissLqip,
+      label: m["work.kiss_label"](),
+      title: "Kuss"
+    },
+    {
+      src: filmWhale,
+      poster: filmWhalePoster,
+      placeholder: filmWhaleLqip,
+      label: m["work.whale_label"](),
+      title: "Whale"
+    }
   ];
 
   /**
@@ -61,7 +92,8 @@
 
   // Rendered artwork width inside frame + mat (≈ 83% of the column): paintings (and the hero
   // frame, sized like them) two columns from 640px, prints three from 1000px (two otherwise), one
-  // column (max 26rem) on phones
+  // column (max 26rem) on phones. These only pick a candidate: the generated widths come from the
+  // `w=` in the `?enhanced` imports (enhanced-img can't see `sizes` through a component prop)
   const untitled = m["work.untitled"]();
   const paintingSizes = "(min-width: 1120px) 392px, (min-width: 640px) 36vw, 80vw";
   const printSizes =
@@ -115,6 +147,7 @@
         <div class="hero-frame" style:--frame-ratio={paintingRatio}>
           <GalleryImage
             src={heroPainting.src}
+            placeholder={heroPainting.placeholder}
             alt={heroPainting.alt}
             backLabel={heroPainting.title ?? untitled}
             sizes={paintingSizes}
@@ -133,6 +166,7 @@
           {#each paintings as artwork (artwork.src)}
             <GalleryImage
               src={artwork.src}
+              placeholder={artwork.placeholder}
               alt={artwork.alt}
               backLabel={artwork.title ?? untitled}
               sizes={paintingSizes}
@@ -145,6 +179,7 @@
           {#each prints as artwork (artwork.src)}
             <GalleryImage
               src={artwork.src}
+              placeholder={artwork.placeholder}
               alt={artwork.alt}
               backLabel={artwork.title ?? untitled}
               sizes={printSizes}
@@ -162,6 +197,7 @@
             <GalleryVideo
               src={film.src}
               poster={film.poster}
+              placeholder={film.placeholder}
               ariaLabel={film.label}
               backLabel={film.title ?? untitled}
               width={1920}

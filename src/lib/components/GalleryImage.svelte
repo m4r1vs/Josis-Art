@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Picture } from "vite-imagetools";
+  import { placeholderImage } from "$lib/placeholder";
   import GalleryFigure from "./GalleryFigure.svelte";
 
   interface Props {
@@ -25,6 +26,11 @@
     width?: number;
     /** Intrinsic height for URL-string sources (reserves layout space before load) */
     height?: number;
+    /**
+     * Tiny blurred preview as a data URI (`?w=24&format=webp&quality=40&blur=0.6&inline`), shown
+     * behind the image until it has loaded
+     */
+    placeholder?: string;
   }
 
   let {
@@ -38,14 +44,23 @@
     loading = "lazy",
     sizes = "(min-width: 1024px) 800px, 100vw",
     width,
-    height
+    height,
+    placeholder
   }: Props = $props();
+
+  // The preview, blurred at display size; the aspect ratio comes from the image (enhanced) or the
+  // width / height props (URL strings), a plain upscale if neither is known
+  const style = $derived.by(() => {
+    if (!placeholder) return undefined;
+    const [w, h] = typeof src === "string" ? [width, height] : [src.img.w, src.img.h];
+    return `background-image: ${w && h ? placeholderImage(placeholder, w, h) : `url(${placeholder})`}`;
+  });
 </script>
 
 <GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame} {backLabel}>
   {#if typeof src === "string"}
-    <img class="artwork-media" {src} {alt} {width} {height} {loading} decoding="async" />
+    <img class="artwork-media" {src} {alt} {width} {height} {loading} {style} decoding="async" />
   {:else}
-    <enhanced:img class="artwork-media" {src} {alt} {loading} {sizes} />
+    <enhanced:img class="artwork-media" {src} {alt} {loading} {sizes} {style} decoding="async" />
   {/if}
 </GalleryFigure>
