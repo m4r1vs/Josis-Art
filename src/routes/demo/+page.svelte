@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, GalleryImage, GalleryVideo } from "$lib/components";
+  import { Button, GalleryImage, GalleryVideo, LanguageSwitcher } from "$lib/components";
   import { m } from "$lib/paraglide/messages.js";
   import { localizeHref } from "$lib/paraglide/runtime";
   import art1 from "$lib/assets/art/art-1.jpeg?enhanced";
@@ -256,7 +256,10 @@
 
   <footer class="gallery-footer">
     <span>{m["demo.footer_tagline"]()}</span>
-    <a href={localizeHref("/")}>{m["demo.footer_back"]()}</a>
+    <div class="footer-links">
+      <LanguageSwitcher />
+      <a href={localizeHref("/")}>{m["demo.footer_back"]()}</a>
+    </div>
   </footer>
 </div>
 
@@ -517,6 +520,13 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted-color);
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1rem 2rem;
   }
 
   .gallery-footer a {

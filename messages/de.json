@@ -49,5 +49,8 @@
     "default_label": "Videoinstallation",
     "play": "Abspielen",
     "pause": "Pause"
+  },
+  "nav": {
+    "language": "Sprache"
   }
 }

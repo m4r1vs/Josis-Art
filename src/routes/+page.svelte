@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from "$lib/paraglide/messages.js";
-  import { Button } from "$lib/components";
+  import { Button, LanguageSwitcher } from "$lib/components";
 </script>
 
 <div class="wip-viewport">
@@ -19,6 +19,10 @@
       </Button>
     </div>
   </main>
+
+  <footer class="wip-footer">
+    <LanguageSwitcher />
+  </footer>
 </div>
 
 <style>
@@ -26,12 +30,14 @@
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
+    gap: 2rem;
     padding: 2rem;
   }
 
   .wip-container {
+    /* Auto margins keep the card centered while the footer sits at the bottom */
+    margin-block: auto;
     text-align: center;
     padding: clamp(2rem, 5vw, 3.5rem);
     max-width: 560px;
@@ -62,6 +68,11 @@
     font-size: 1.125rem;
     color: var(--muted-color);
     line-height: 1.6;
+  }
+
+  .wip-footer {
+    display: flex;
+    justify-content: center;
   }
 
   .actions {
