@@ -9,7 +9,8 @@ import type { Attachment } from "svelte/attachments";
  * its own, even without JavaScript. This attachment only:
  * - marks the intro as played, so client-side navigations back to `/` don't repeat it
  *   (render the `intro` class only while `introPending()`),
- * - eases the card to rest as soon as the visitor presses a pointer or key,
+ * - eases the card to rest as soon as the visitor presses a pointer or key or turns the wheel
+ *   (scrolling throws the card away, see scroll-throw.ts; it should not leave mid-turn),
  * - holds the intro while the tab is hidden and restarts it once it becomes visible,
  * - drops the turn where `@property` is unsupported (the angle would jump instead of turn).
  */
@@ -88,11 +89,13 @@ export function cardIntro(): Attachment<HTMLElement> {
     function cleanup() {
       window.removeEventListener("pointerdown", settle, true);
       window.removeEventListener("keydown", settle, true);
+      window.removeEventListener("wheel", settle, true);
       document.removeEventListener("visibilitychange", onVisible);
     }
 
     window.addEventListener("pointerdown", settle, { capture: true, passive: true });
     window.addEventListener("keydown", settle, { capture: true, passive: true });
+    window.addEventListener("wheel", settle, { capture: true, passive: true });
     Promise.all(
       animations
         .filter((animation) => animation.playState !== "idle")

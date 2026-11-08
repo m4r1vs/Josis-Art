@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import TurnableFrame from "./TurnableFrame.svelte";
 
   interface Props {
     /** Optional gallery placard text shown beneath the media */
@@ -13,6 +14,11 @@
      * width, `0px` for none; `--frame-ratio` gives the mat window a fixed aspect ratio)
      */
     pictureFrame?: boolean;
+    /**
+     * Name on a sticker on the back of the picture frame; makes the frame turnable (click, Enter
+     * or swipe). Only with `pictureFrame`
+     */
+    backLabel?: string;
     /** The artwork media; give the media element the `artwork-media` class */
     children: Snippet;
     /** Optional trailing control rendered at the end of the placard */
@@ -24,12 +30,13 @@
     catalogNumber,
     framed = false,
     pictureFrame = false,
+    backLabel,
     children,
     placardAction
   }: Props = $props();
 </script>
 
-<figure class="gallery-piece" class:is-framed={framed} class:is-picture-framed={pictureFrame}>
+{#snippet stage()}
   <div class="artwork-stage">
     {#if pictureFrame}
       <div class="frame-window">
@@ -39,6 +46,16 @@
       {@render children()}
     {/if}
   </div>
+{/snippet}
+
+<figure class="gallery-piece" class:is-framed={framed} class:is-picture-framed={pictureFrame}>
+  {#if pictureFrame && backLabel !== undefined}
+    <TurnableFrame label={backLabel}>
+      {@render stage()}
+    </TurnableFrame>
+  {:else}
+    {@render stage()}
+  {/if}
 
   {#if infoText || catalogNumber || placardAction}
     <figcaption class="gallery-placard">
@@ -98,13 +115,14 @@
 
   /* Picture frame: the moulding is a real border (four shades meet in mitred corners, lit from
      above), the mat is padding; shadows only add depth, so forced colors keeps a double rule */
+  /* The widths live on the figure, so the back of a turnable frame can match them */
   .is-picture-framed {
+    --frame-width: clamp(4px, 1.6cqi, 9px);
+    --mat-width: var(--frame-mat, clamp(14px, 7cqi, 40px));
     container-type: inline-size;
   }
 
   .is-picture-framed .artwork-stage {
-    --frame-width: clamp(4px, 1.6cqi, 9px);
-    --mat-width: var(--frame-mat, clamp(14px, 7cqi, 40px));
     padding: var(--mat-width) var(--mat-width) calc(var(--mat-width) * 1.15);
     border: var(--frame-width) solid var(--frame-mid);
     border-top-color: var(--frame-hi);

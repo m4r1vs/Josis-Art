@@ -15,6 +15,8 @@
     framed?: boolean;
     /** Hang the media in a picture frame (moulding + passe-partout) */
     pictureFrame?: boolean;
+    /** Name on a sticker on the back of the picture frame; makes it turnable (with `pictureFrame`) */
+    backLabel?: string;
     /** Loading strategy (defaults to "lazy") */
     loading?: "lazy" | "eager";
     /** Responsive sizes attribute when using enhanced images */
@@ -32,6 +34,7 @@
     catalogNumber,
     framed = false,
     pictureFrame = false,
+    backLabel,
     loading = "lazy",
     sizes = "(min-width: 1024px) 800px, 100vw",
     width,
@@ -39,7 +42,7 @@
   }: Props = $props();
 </script>
 
-<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame}>
+<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame} {backLabel}>
   {#if typeof src === "string"}
     <img class="artwork-media" {src} {alt} {width} {height} {loading} decoding="async" />
   {:else}

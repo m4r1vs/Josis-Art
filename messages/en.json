@@ -3,28 +3,23 @@
     "name": "Josepha Katharina Espirito Santo",
     "email": "j.espirito@gmx.de",
     "instagram_handle": "josis.atelier",
-    "paypal_handle": "josephaesanto",
-    "domain": "josis.art"
+    "paypal_handle": "josephaesanto"
   },
   "card": {
-    "meta_description": "Contact {name} by email or on Instagram.",
+    "meta_description": "Pictures and films by {name}. Contact by email or on Instagram.",
     "artwork_alt": "Painting: two white bottles in front of a pink wall on an orange ground",
     "email_label": "Email",
     "instagram_label": "Instagram",
     "paypal_label": "PayPal",
     "show_back_label": "Show contact details",
     "show_front_label": "Show front",
-    "enable_motion": "Enable motion",
-    "work_label": "Work"
+    "enable_motion": "Enable motion"
   },
   "work": {
-    "meta_title": "Work — {name}",
-    "meta_description": "Pictures and films by {name}.",
-    "heading": "Work",
     "pictures_heading": "Pictures",
     "films_heading": "Films",
-    "back_link": "Contact",
-    "bottles_alt": "Painting: two white bottles in front of a pink wall on an orange ground",
+    "untitled": "Untitled",
+    "contact_link": "Contact",
     "glass_alt": "Abstract composition of grey, black and pink layers with yellow marks and a slender wine glass",
     "yellow_alt": "Abstract composition of layered yellow, ochre and violet textures with vertical stripes and faint circles",
     "spoon_alt": "A silver spoon in front of a blurred green, teal and pink check pattern",
@@ -76,6 +71,10 @@
     "swatch_accent": "Terracotta / Ochre",
     "footer_tagline": "Josi's Art — Minimalist Portfolio System",
     "footer_back": "Return to Front Page"
+  },
+  "frame": {
+    "turn_over": "Turn over",
+    "turn_back": "Turn back"
   },
   "video": {
     "default_label": "Gallery video installation",

@@ -18,6 +18,8 @@
     framed?: boolean;
     /** Hang the media in a picture frame (moulding + passe-partout) */
     pictureFrame?: boolean;
+    /** Name on a sticker on the back of the picture frame; makes it turnable (with `pictureFrame`) */
+    backLabel?: string;
     /** Intrinsic video width (reserves layout space before metadata loads) */
     width?: number;
     /** Intrinsic video height (reserves layout space before metadata loads) */
@@ -32,6 +34,7 @@
     ariaLabel,
     framed = false,
     pictureFrame = false,
+    backLabel,
     width,
     height
   }: Props = $props();
@@ -65,7 +68,7 @@
   }
 </script>
 
-<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame}>
+<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame} {backLabel}>
   <video
     bind:this={video}
     bind:paused

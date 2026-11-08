@@ -2,8 +2,8 @@
   import { tick } from "svelte";
   import cardImage from "$lib/assets/card/card-image.png?enhanced";
   import { cardIntro, introPending } from "$lib/card-intro";
+  import { clickGuard } from "$lib/click-guard";
   import { m } from "$lib/paraglide/messages.js";
-  import { localizeHref } from "$lib/paraglide/runtime";
   import { swipe } from "$lib/swipe";
   import { motion, requestOrientationPermission, tilt } from "$lib/tilt.svelte";
   import Button from "./Button.svelte";
@@ -12,7 +12,6 @@
   const email = m["site.email"]();
   const instagramHandle = m["site.instagram_handle"]();
   const paypalHandle = m["site.paypal_handle"]();
-  const domain = m["site.domain"]();
 
   // Accumulating half-turns: a swipe always turns the card the way the finger moves.
   // The visible face is the parity (turns may be negative after left swipes). Starts at 0:
@@ -47,24 +46,10 @@
 
   // Each face is covered by a transparent flip button. Its click is ignored when it ends a
   // touch-tilt drag, a double-click or a text selection (swipes suppress their click in swipe.ts)
-  let pointerDown: { x: number; y: number } | undefined;
-
-  function onFlipPointerDown(event: PointerEvent) {
-    pointerDown = { x: event.clientX, y: event.clientY };
-  }
-
-  function isCleanClick(event: MouseEvent) {
-    const start = pointerDown;
-    pointerDown = undefined;
-    if (event.detail === 0) return true; // Enter / Space
-    if (event.detail > 1) return false;
-    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return false;
-    const selection = getSelection();
-    return !selection || selection.isCollapsed;
-  }
+  const guard = clickGuard();
 
   function onFlipClick(event: MouseEvent) {
-    if (isCleanClick(event)) flip(1);
+    if (guard.isClean(event)) flip(1);
   }
 
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -113,8 +98,8 @@
           class="flip-hit"
           aria-label={m["card.show_back_label"]()}
           bind:this={frontButton}
-          onpointerdown={onFlipPointerDown}
-          onpointercancel={() => (pointerDown = undefined)}
+          onpointerdown={guard.onpointerdown}
+          onpointercancel={guard.onpointercancel}
           onclick={onFlipClick}
         ></button>
       </div>
@@ -137,10 +122,6 @@
                 >@{instagramHandle}<span aria-hidden="true">&nbsp;↗</span></a
               >
             </dd>
-          </div>
-          <div>
-            <dt>{m["card.work_label"]()}</dt>
-            <dd><a href={localizeHref("/work")}>{domain}/work</a></dd>
           </div>
           <div>
             <dt>{m["card.paypal_label"]()}</dt>
@@ -166,8 +147,8 @@
           type="button"
           class="flip-hit"
           aria-label={m["card.show_front_label"]()}
-          onpointerdown={onFlipPointerDown}
-          onpointercancel={() => (pointerDown = undefined)}
+          onpointerdown={guard.onpointerdown}
+          onpointercancel={guard.onpointercancel}
           onclick={onFlipClick}
         ></button>
       </div>
@@ -195,7 +176,7 @@
     initial-value: 0deg;
   }
 
-  /* Sized against the viewport so the page never scrolls (above a 14rem floor); the page sets
+  /* Sized against the viewport so the card fits one screen (above a 14rem floor); the page sets
      --card-reserved to the height taken up by its padding, gaps and footer */
   .card-stage {
     --card-shadow-color: rgb(52 40 28 / 0.22);
@@ -218,8 +199,9 @@
     container-type: inline-size;
     perspective: 1200px;
     width: min(100%, 22rem, max(14rem, calc((100svh - var(--card-reserved, 6.5rem)) * 55 / 85)));
-    /* One-finger pans drive the touch tilt and swipe; pinch-zoom must keep working */
-    touch-action: pinch-zoom;
+    /* Horizontal one-finger pans drive the swipe (and the touch tilt); vertical pans scroll the
+       page (they arrive as pointercancel) and pinch-zoom must keep working */
+    touch-action: pan-y pinch-zoom;
     transition: --flip-angle 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 

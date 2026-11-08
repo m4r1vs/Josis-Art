@@ -3,28 +3,23 @@
     "name": "Josepha Katharina Espirito Santo",
     "email": "j.espirito@gmx.de",
     "instagram_handle": "josis.atelier",
-    "paypal_handle": "josephaesanto",
-    "domain": "josis.art"
+    "paypal_handle": "josephaesanto"
   },
   "card": {
-    "meta_description": "Kontakt zu {name} per E-Mail oder Instagram.",
+    "meta_description": "Bilder und Filme von {name}. Kontakt per E-Mail oder Instagram.",
     "artwork_alt": "Gemälde: zwei weiße Flaschen vor einer rosafarbenen Wand auf orangefarbenem Grund",
     "email_label": "E-Mail",
     "instagram_label": "Instagram",
     "paypal_label": "PayPal",
     "show_back_label": "Kontaktdaten anzeigen",
     "show_front_label": "Vorderseite zeigen",
-    "enable_motion": "Bewegung aktivieren",
-    "work_label": "Werke"
+    "enable_motion": "Bewegung aktivieren"
   },
   "work": {
-    "meta_title": "Werke — {name}",
-    "meta_description": "Bilder und Filme von {name}.",
-    "heading": "Werke",
     "pictures_heading": "Bilder",
     "films_heading": "Filme",
-    "back_link": "Kontakt",
-    "bottles_alt": "Gemälde: zwei weiße Flaschen vor einer rosafarbenen Wand auf orangefarbenem Grund",
+    "untitled": "Ohne Titel",
+    "contact_link": "Kontakt",
     "glass_alt": "Abstrakte Komposition aus grauen, schwarzen und rosafarbenen Schichten mit gelben Spuren und einem schlanken Weinglas",
     "yellow_alt": "Abstrakte Komposition aus geschichteten gelben, ockerfarbenen und violetten Texturen mit senkrechten Streifen und blassen Kreisen",
     "spoon_alt": "Ein silberner Löffel vor einem verschwommenen grün, türkis und rosa karierten Muster",
@@ -76,6 +71,10 @@
     "swatch_accent": "Terrakotta / Ocker",
     "footer_tagline": "Josi's Art — Minimalistisches Portfolio-System",
     "footer_back": "Zurück zur Startseite"
+  },
+  "frame": {
+    "turn_over": "Umdrehen",
+    "turn_back": "Zurückdrehen"
   },
   "video": {
     "default_label": "Videoinstallation",
