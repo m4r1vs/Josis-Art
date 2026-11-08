@@ -224,14 +224,15 @@
   }
 
   /* Intro (once per page load, see card-intro.ts): the card flies in from the top artwork side
-     up (`translate` / `rotate` only, so nothing touches the 3D layers' transforms), turns to peek
-     at the contact side via --hint-angle and turns back. Fills backwards only, so the stage
-     always ends at rest, with or without JavaScript */
+     up (`translate` / `rotate` only, so nothing touches the 3D layers' transforms) and, while
+     still landing, makes one full turn to the right via --hint-angle, slowing down past the
+     contact side. Fills backwards only, so the stage always ends at rest, with or without
+     JavaScript */
   @media (prefers-reduced-motion: no-preference) {
     .card-stage.intro {
       animation:
         card-drop 0.95s cubic-bezier(0.16, 0.8, 0.24, 1) 0.15s backwards,
-        card-peek 2.6s 1s;
+        card-peek 2.8s 0.6s;
     }
 
     .card-stage.intro .card-shadow {
@@ -251,24 +252,29 @@
     }
   }
 
-  /* 0.8 s turn, 1 s on the contact side, 0.8 s back */
+  /* One continuous 360° turn (same direction as a right swipe), no stops: it eases in from rest,
+     drifts slowly past the contact side (170° → 190°) and eases out at the artwork. The curves'
+     end / start slopes (0.13 / 0.55 ≈ the drift speed relative to the turn segments) keep the
+     speed continuous at the joins; the second curve mirrors the first, so both halves turn
+     equally fast. 360° looks like 0°, so the end needs no jump */
   @keyframes card-peek {
     0% {
       --hint-angle: 0deg;
-      animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+      animation-timing-function: cubic-bezier(0.35, 0, 0.45, 0.87);
     }
 
-    31% {
-      --hint-angle: 180deg;
+    40% {
+      --hint-angle: 170deg;
+      animation-timing-function: linear;
     }
 
-    69% {
-      --hint-angle: 180deg;
-      animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+    60% {
+      --hint-angle: 190deg;
+      animation-timing-function: cubic-bezier(0.55, 0.13, 0.65, 1);
     }
 
     100% {
-      --hint-angle: 0deg;
+      --hint-angle: 360deg;
     }
   }
 

@@ -1,8 +1,8 @@
 import type { Attachment } from "svelte/attachments";
 
 /**
- * Intro of the landing-page card: it flies in from the top artwork side up, turns to peek at the
- * contact side and turns back.
+ * Intro of the landing-page card: it flies in from the top artwork side up and, while landing,
+ * makes one full turn to the right, slowing down past the contact side.
  *
  * The motion itself is a CSS animation on the stage (`.card-stage.intro` in BusinessCard), so it
  * starts with the first paint (no flash of the card at rest before hydration) and always ends on
@@ -63,6 +63,8 @@ export function cardIntro(): Attachment<HTMLElement> {
       const translate = stage.translate;
       const rotate = stage.rotate;
       const angle = parseFloat(stage.getPropertyValue("--hint-angle")) || 0;
+      // Finish the turn forwards once past the contact side (360° looks like 0°)
+      const rest = angle > 180 ? 360 : 0;
       const shadow = node.querySelector<HTMLElement>(".card-shadow");
       const shadowOpacity = shadow ? getComputedStyle(shadow).opacity : "1";
 
@@ -73,7 +75,7 @@ export function cardIntro(): Attachment<HTMLElement> {
         node.animate(
           [
             { translate, rotate, "--hint-angle": `${angle}deg` },
-            { translate: "0px 0px", rotate: "0deg", "--hint-angle": "0deg" }
+            { translate: "0px 0px", rotate: "0deg", "--hint-angle": `${rest}deg` }
           ],
           timing
         );
