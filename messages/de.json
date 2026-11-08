@@ -3,7 +3,8 @@
     "name": "Josepha Katharina Espírito Santo",
     "email": "j.espirito@gmx.de",
     "instagram_handle": "josis.atelier",
-    "paypal_handle": "josephaesanto"
+    "paypal_handle": "josephaesanto",
+    "domain": "josis.art"
   },
   "card": {
     "meta_description": "Kontakt zu {name} per E-Mail oder Instagram.",
@@ -13,7 +14,26 @@
     "paypal_label": "PayPal",
     "show_back_label": "Kontaktdaten anzeigen",
     "show_front_label": "Vorderseite zeigen",
-    "enable_motion": "Bewegung aktivieren"
+    "enable_motion": "Bewegung aktivieren",
+    "work_label": "Werke"
+  },
+  "work": {
+    "meta_title": "Werke — {name}",
+    "meta_description": "Bilder und Filme von {name}.",
+    "heading": "Werke",
+    "pictures_heading": "Bilder",
+    "films_heading": "Filme",
+    "back_link": "Kontakt",
+    "bottles_alt": "Gemälde: zwei weiße Flaschen vor einer rosafarbenen Wand auf orangefarbenem Grund",
+    "glass_alt": "Abstrakte Komposition aus grauen, schwarzen und rosafarbenen Schichten mit gelben Spuren und einem schlanken Weinglas",
+    "yellow_alt": "Abstrakte Komposition aus geschichteten gelben, ockerfarbenen und violetten Texturen mit senkrechten Streifen und blassen Kreisen",
+    "spoon_alt": "Ein silberner Löffel vor einem verschwommenen grün, türkis und rosa karierten Muster",
+    "lettering_alt": "Schwarz-Weiß-Druck: wellige waagerechte Linien bilden die Worte „11 qm. Nichtraucherhaus mit 460 € kalt“",
+    "eye_alt": "Schwarz-Weiß-Druck: ein Auge, das aus fließenden, wellenartigen Linien hervorblickt",
+    "table_alt": "Schwarz-Weiß-Druck: ein gedeckter Tisch mit Tassen, Gläsern, einer Flasche und einem Teller mit Essen",
+    "hands_label": "Animierte Bleistiftzeichnung von Händen",
+    "kiss_label": "Animierte Bleistiftzeichnung zweier sich küssender Gesichter",
+    "whale_label": "Animation: zwei Wale schwimmen durch grünes, von Lichtstrahlen durchzogenes Wasser"
   },
   "demo": {
     "meta_title": "Designsystem & Komponenten — Josis Art",

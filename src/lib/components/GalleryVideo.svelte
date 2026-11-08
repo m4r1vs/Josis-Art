@@ -37,12 +37,29 @@
   let paused = $state(true);
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
 
-  // Start the silent loop only for visitors who have not asked for reduced motion
+  // Set once the visitor pauses by hand; scrolling back into view then won't restart the loop
+  let pausedByVisitor = false;
+
+  // Loop silently while on screen (so off-screen videos aren't downloaded or decoded), and only
+  // for visitors who have not asked for reduced motion
   onMount(() => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      video.play().catch(() => {});
-    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) video.pause();
+        else if (!pausedByVisitor) video.play().catch(() => {});
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(video);
+    return () => observer.disconnect();
   });
+
+  function togglePlayback() {
+    pausedByVisitor = !paused;
+    paused = !paused;
+  }
 </script>
 
 <GalleryFigure {infoText} {catalogNumber} {framed}>
@@ -63,7 +80,7 @@
   ></video>
 
   {#snippet placardAction()}
-    <button type="button" class="playback-toggle" onclick={() => (paused = !paused)}>
+    <button type="button" class="playback-toggle" onclick={togglePlayback}>
       {paused ? m["video.play"]() : m["video.pause"]()}
     </button>
   {/snippet}

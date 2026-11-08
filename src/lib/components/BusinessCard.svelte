@@ -3,6 +3,7 @@
   import cardImage from "$lib/assets/card/card-image.png?enhanced";
   import { flipHint } from "$lib/flip-hint";
   import { m } from "$lib/paraglide/messages.js";
+  import { localizeHref } from "$lib/paraglide/runtime";
   import { swipe } from "$lib/swipe";
   import { motion, requestOrientationPermission, tilt } from "$lib/tilt.svelte";
   import Button from "./Button.svelte";
@@ -11,10 +12,12 @@
   const email = m["site.email"]();
   const instagramHandle = m["site.instagram_handle"]();
   const paypalHandle = m["site.paypal_handle"]();
+  const domain = m["site.domain"]();
 
   // Accumulating half-turns: a swipe always turns the card the way the finger moves.
-  // The visible face is the parity (turns may be negative after left swipes)
-  let turns = $state(0);
+  // The visible face is the parity (turns may be negative after left swipes). Starts at 1:
+  // the contact side faces the visitor, the artwork is one turn away
+  let turns = $state(1);
   let dragAngle = $state(0);
   let dragging = $state(false);
   const flipped = $derived(((turns % 2) + 2) % 2 === 1);
@@ -133,6 +136,10 @@
                 >@{instagramHandle}<span aria-hidden="true">&nbsp;↗</span></a
               >
             </dd>
+          </div>
+          <div>
+            <dt>{m["card.work_label"]()}</dt>
+            <dd><a href={localizeHref("/work")}>{domain}/work</a></dd>
           </div>
           <div>
             <dt>{m["card.paypal_label"]()}</dt>

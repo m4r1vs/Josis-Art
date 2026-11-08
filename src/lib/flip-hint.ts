@@ -6,6 +6,7 @@ import type { Attachment } from "svelte/attachments";
  * Animates the registered custom property `--hint-angle` on the node (the card stage); the card
  * and its shadow add it to their flip angle. Skipped under reduced motion, without
  * `@property` support, or once the visitor has interacted (pointer / key) or flipped the card.
+ * Works from either starting face: it only checks that the card hasn't been turned since.
  */
 export type FlipHintOptions = {
   /** Plain getter (not reactive) for the number of turns made so far */
@@ -39,6 +40,7 @@ export function flipHint({ getTurns }: FlipHintOptions): Attachment<HTMLElement>
     let interacted = false;
     let destroyed = false;
     let animation: Animation | undefined;
+    const initialTurns = getTurns();
 
     function onInteract() {
       interacted = true;
@@ -65,7 +67,7 @@ export function flipHint({ getTurns }: FlipHintOptions): Attachment<HTMLElement>
       played ||
       destroyed ||
       interacted ||
-      getTurns() !== 0 ||
+      getTurns() !== initialTurns ||
       !("registerProperty" in CSS) ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

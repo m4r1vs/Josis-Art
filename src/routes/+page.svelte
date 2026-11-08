@@ -1,26 +1,17 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { m } from "$lib/paraglide/messages.js";
-  import { baseLocale, getLocale, locales, localizeUrl, type Locale } from "$lib/paraglide/runtime";
+  import { baseLocale, getLocale, locales, type Locale } from "$lib/paraglide/runtime";
   import { LanguageSwitcher } from "$lib/components";
   import BusinessCard from "$lib/components/BusinessCard.svelte";
-
-  const ogLocales: Record<Locale, string> = {
-    en: "en_US",
-    de: "de_DE"
-  };
+  import { localizedUrl, ogLocales } from "$lib/seo";
 
   const locale = getLocale();
   const name = m["site.name"]();
   const description = m["card.meta_description"]({ name });
 
   const origin = $derived(page.data.origin ?? page.url.origin);
-  // localizeUrl yields "/de/", which SvelteKit (trailingSlash: "never") redirects to "/de"
-  const urlFor = (target: Locale) => {
-    const url = localizeUrl(new URL("/", origin), { locale: target });
-    if (url.pathname !== "/") url.pathname = url.pathname.replace(/\/+$/, "");
-    return url.href;
-  };
+  const urlFor = (target: Locale) => localizedUrl(origin, "/", target);
   const canonical = $derived(urlFor(locale));
 </script>
 
@@ -46,7 +37,7 @@
 
 <div class="landing">
   <main>
-    <!-- The name is printed on the back, which is inert until the card is turned -->
+    <!-- The name is printed on the back, which turns inert whenever the artwork is shown -->
     <h1 class="visually-hidden">{name}</h1>
     <BusinessCard />
   </main>
