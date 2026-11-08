@@ -18,6 +18,8 @@
     pictureFrame?: boolean;
     /** Name on a sticker on the back of the picture frame; makes it turnable (with `pictureFrame`) */
     backLabel?: string;
+    /** Position on the page: seeds the slightly random placement of the back's sticker */
+    seed?: number;
     /** Loading strategy (defaults to "lazy") */
     loading?: "lazy" | "eager";
     /** Responsive sizes attribute when using enhanced images */
@@ -41,6 +43,7 @@
     framed = false,
     pictureFrame = false,
     backLabel,
+    seed,
     loading = "lazy",
     sizes = "(min-width: 1024px) 800px, 100vw",
     width,
@@ -57,7 +60,7 @@
   });
 </script>
 
-<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame} {backLabel}>
+<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame} {backLabel} {seed}>
   {#if typeof src === "string"}
     <img class="artwork-media" {src} {alt} {width} {height} {loading} {style} decoding="async" />
   {:else}

@@ -88,6 +88,14 @@
 
   // The first picture (beneath the card) hangs as one of the paintings: same frame size
   const paintingRatio = frameRatio([heroPainting, ...paintings]);
+  // Aspect ratio of the first picture's mat window (the shared one, or the picture's own), from
+  // which the hero works out the frame's height
+  const heroWindowRatio = paintingRatio ?? String(heroPainting.src.img.w / heroPainting.src.img.h);
+
+  // Position of each piece on the page, top to bottom: seeds its back's sticker placement
+  const paintingSeed = (i: number) => 1 + i;
+  const printSeed = (i: number) => 1 + paintings.length + i;
+  const filmSeed = (i: number) => 1 + paintings.length + prints.length + i;
   const printRatio = frameRatio(prints);
 
   // Rendered artwork width inside frame + mat (≈ 83% of the column): paintings (and the hero
@@ -143,7 +151,7 @@
       </div>
 
       <!-- `/#work` (the old /work URL redirects here) lands with the frame centred on screen -->
-      <div class="hero-frame-view" id="work">
+      <div class="hero-frame-view" id="work" style:--hero-window-ratio={heroWindowRatio}>
         <div class="hero-frame" style:--frame-ratio={paintingRatio}>
           <GalleryImage
             src={heroPainting.src}
@@ -152,6 +160,7 @@
             backLabel={heroPainting.title ?? untitled}
             sizes={paintingSizes}
             loading="eager"
+            seed={0}
             pictureFrame
           />
         </div>
@@ -163,26 +172,28 @@
         <h2 id="pictures-heading" class="visually-hidden">{m["work.pictures_heading"]()}</h2>
 
         <div class="paintings" style:--frame-ratio={paintingRatio}>
-          {#each paintings as artwork (artwork.src)}
+          {#each paintings as artwork, i (artwork.src)}
             <GalleryImage
               src={artwork.src}
               placeholder={artwork.placeholder}
               alt={artwork.alt}
               backLabel={artwork.title ?? untitled}
               sizes={paintingSizes}
+              seed={paintingSeed(i)}
               pictureFrame
             />
           {/each}
         </div>
 
         <div class="prints" style:--frame-ratio={printRatio}>
-          {#each prints as artwork (artwork.src)}
+          {#each prints as artwork, i (artwork.src)}
             <GalleryImage
               src={artwork.src}
               placeholder={artwork.placeholder}
               alt={artwork.alt}
               backLabel={artwork.title ?? untitled}
               sizes={printSizes}
+              seed={printSeed(i)}
               pictureFrame
             />
           {/each}
@@ -193,13 +204,14 @@
         <h2 id="films-heading" class="visually-hidden">{m["work.films_heading"]()}</h2>
 
         <div class="films">
-          {#each films as film (film.src)}
+          {#each films as film, i (film.src)}
             <GalleryVideo
               src={film.src}
               poster={film.poster}
               placeholder={film.placeholder}
               ariaLabel={film.label}
               backLabel={film.title ?? untitled}
+              seed={filmSeed(i)}
               width={1920}
               height={1080}
               pictureFrame
@@ -216,13 +228,18 @@
     /* Block padding of the hero view plus some air; keeps the card within one screen */
     --card-reserved: 5rem;
     --gallery-pad: clamp(1.25rem, 4vw, 3rem);
-    /* Column gap of the gallery; the hero frame is sized from it too */
+    /* Gaps of the gallery; the hero frame is sized from the column gap and hangs one row gap
+       above the first paintings */
+    --gap-row: clamp(4rem, 9vw, 7rem);
     --gap-col: clamp(2rem, 6vw, 5rem);
 
     /* Tilted / thrown card edges must never cause sideways scrolling (clip, unlike hidden,
        does not create a scroll container, so the sticky hero keeps working) */
     overflow-x: clip;
     position: relative;
+    /* Contains the last section's bottom margin, which would otherwise collapse through and leave
+       a strip of page below the wall layer */
+    display: flow-root;
   }
 
   /* The landing page's own wall (instead of the layout's `body::before`): it scrolls with the
@@ -268,11 +285,13 @@
     padding: var(--space-md) clamp(1rem, 4vw, 2rem);
   }
 
-  /* The gallery's content box, so the frame can take a painting column's width */
+  /* The gallery's content box, so the frame can take a painting column's width; one row gap
+     beneath it, like between any two rows of the gallery */
   .hero-frame-view {
+    --fit-screen: max(14rem, calc((100svh - var(--card-reserved)) * 0.7));
     max-width: var(--max-width-gallery);
     margin-inline: auto;
-    padding: var(--space-md) var(--gallery-pad);
+    padding: var(--space-md) var(--gallery-pad) var(--gap-row);
   }
 
   /* Full width: the card is an inline-size container (no intrinsic width), so a shrink-to-fit
@@ -286,7 +305,6 @@
   /* Exactly as large as the paintings that follow (one column, same frame ratio; clearly larger
      than the card), unless that would not fit one screen */
   .hero-frame {
-    --fit-screen: max(14rem, calc((100svh - var(--card-reserved)) * 0.7));
     width: min(100%, 26rem, var(--fit-screen));
   }
 
@@ -316,9 +334,30 @@
       pointer-events: auto;
     }
 
+    /* Centred on screen once its view reaches the top (the end of the hero, where `/#work`
+       lands, and the zoom's origin, 150svh down the page): half a screen above the frame's centre,
+       but only the row gap beneath it (a full screen would leave a large hole above the gallery).
+       That needs the frame's height, worked out from the same sizes the frame uses: its width
+       (as .hero-frame; padding percentages resolve against the hero's width, so --content is the
+       view's content box), the moulding and mat (GalleryFigure: 1.6cqi / 7cqi of that width,
+       mat 1.15× at the bottom) and the mat window's aspect ratio */
     .hero-frame-view {
-      min-height: 100vh;
-      min-height: 100svh;
+      --content: calc(min(var(--max-width-gallery), 100%) - 2 * var(--gallery-pad));
+      --hero-w: min(var(--content), 26rem, var(--fit-screen));
+      --hero-b: clamp(4px, var(--hero-w) * 0.016, 9px);
+      --hero-m: clamp(14px, var(--hero-w) * 0.07, 40px);
+      --hero-h: calc(
+        2 * var(--hero-b) + 2.15 * var(--hero-m) +
+          (var(--hero-w) - 2 * var(--hero-b) - 2 * var(--hero-m)) / var(--hero-window-ratio)
+      );
+      padding-top: calc(50vh - var(--hero-h) / 2);
+      padding-top: calc(50svh - var(--hero-h) / 2);
+    }
+
+    @media (min-width: 640px) {
+      .hero-frame-view {
+        --hero-w: min((var(--content) - var(--gap-col)) / 2, var(--fit-screen));
+      }
     }
 
     /* Keyframes of the animated properties themselves (not a progress custom property), so the
@@ -405,11 +444,10 @@
   }
 
   .gallery {
-    --gap-row: clamp(3.5rem, 8vw, 6rem);
     max-width: var(--max-width-gallery);
     margin: 0 auto;
-    /* The hero view already leaves space beneath the centred frame */
-    padding: clamp(1rem, 3vw, 2rem) var(--gallery-pad) 0;
+    /* The hero's frame view already leaves a row gap beneath the frame */
+    padding: 0 var(--gallery-pad);
   }
 
   section {

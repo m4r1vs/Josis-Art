@@ -192,6 +192,9 @@
   :global(body) {
     position: relative;
     isolation: isolate;
+    /* Keeps the last child's bottom margin inside the body, so the wall layer (inset 0) reaches the
+       bottom of the page */
+    display: flow-root;
     background-color: var(--bg-color);
     color: var(--text-color);
     font-family: var(--font-family);

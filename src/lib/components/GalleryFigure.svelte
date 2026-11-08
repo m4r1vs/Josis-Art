@@ -19,6 +19,8 @@
      * or swipe). Only with `pictureFrame`
      */
     backLabel?: string;
+    /** Position on the page: seeds the slightly random placement of the back's sticker */
+    seed?: number;
     /** What the turned frame shows: a wooden picture-frame back, or a television's back (films) */
     back?: "wood" | "television";
     /** The artwork media; give the media element the `artwork-media` class */
@@ -36,6 +38,7 @@
     pictureFrame = false,
     backLabel,
     back = "wood",
+    seed,
     children,
     placardAction,
     backAction
@@ -56,7 +59,7 @@
 
 <figure class="gallery-piece" class:is-framed={framed} class:is-picture-framed={pictureFrame}>
   {#if pictureFrame && backLabel !== undefined}
-    <TurnableFrame label={backLabel} {back} {backAction}>
+    <TurnableFrame label={backLabel} {back} {backAction} {seed}>
       {@render stage()}
     </TurnableFrame>
   {:else}

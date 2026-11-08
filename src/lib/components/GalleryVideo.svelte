@@ -21,6 +21,8 @@
     pictureFrame?: boolean;
     /** Name on a sticker on the back of the picture frame; makes it turnable (with `pictureFrame`) */
     backLabel?: string;
+    /** Position on the page: seeds the slightly random placement of the back's sticker */
+    seed?: number;
     /** Intrinsic video width (reserves layout space before metadata loads) */
     width?: number;
     /** Intrinsic video height (reserves layout space before metadata loads) */
@@ -38,6 +40,7 @@
     framed = false,
     pictureFrame = false,
     backLabel,
+    seed,
     width,
     height,
     placeholder
@@ -102,6 +105,7 @@
   {framed}
   {pictureFrame}
   {backLabel}
+  {seed}
   back="television"
   placardAction={turnable ? undefined : placardButton}
   backAction={turnable ? casingButton : undefined}

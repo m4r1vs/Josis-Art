@@ -14,9 +14,47 @@
     children: Snippet;
     /** A control on the television's back (the film's Play / Pause button); only with `television` */
     backAction?: Snippet;
+    /**
+     * The picture's position on the page: seeds the sticker's slightly random tilt and offset, so
+     * every frame's sticker sits a little differently, but at the same place on every load
+     */
+    seed?: number;
   }
 
-  let { label, back = "wood", children, backAction }: Props = $props();
+  let { label, back = "wood", children, backAction, seed = 0 }: Props = $props();
+
+  /** Deterministic pseudo-random numbers in [0, 1) (mulberry32: integer maths, so the server and
+   * every browser agree and hydration matches) */
+  function random(seed: number) {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // One stream per piece: the sticker, stuck on by hand (tilted −5…4°, shifted ±12% of the frame
+  // width sideways and from a little above to well below the middle; `cqi`: the figure is the
+  // container), then the plywood board it is stuck on (its own cut of the grain, anywhere in the
+  // 1200 × 400 texture tile, and a slightly lighter or darker sheet). Keep the order: appending
+  // draws leaves the earlier values as they are
+  const placement = $derived.by(() => {
+    const next = random(seed + 1);
+    const sticker = {
+      rotate: `${(-5 + next() * 9).toFixed(2)}deg`,
+      x: `${((next() - 0.5) * 24).toFixed(2)}cqi`,
+      y: `${(-6 + next() * 20).toFixed(2)}cqi`
+    };
+    const shade = (next() - 0.5) * 12;
+    const board = {
+      offset: `${Math.floor(next() * 1200)}px ${Math.floor(next() * 400)}px`,
+      tint: `${shade < 0 ? "black" : "white"} ${Math.abs(shade).toFixed(1)}%`
+    };
+    return { sticker, board };
+  });
 
   // The rating label's barcode really encodes the name (Code 128)
   const barcode = $derived(back === "television" ? code128(label) : undefined);
@@ -64,6 +102,37 @@
   }
 </script>
 
+{#snippet sticker()}
+  <p
+    class="sticker"
+    id="{id}-label"
+    style:--sticker-rotate={placement.sticker.rotate}
+    style:--sticker-x={placement.sticker.x}
+    style:--sticker-y={placement.sticker.y}
+  >
+    {label}
+    {#if barcode}
+      <svg
+        class="barcode"
+        style:--modules={barcode.width}
+        viewBox="0 0 {barcode.width} 1"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d={barcode.path} />
+      </svg>
+    {/if}
+  </p>
+{/snippet}
+
+<!-- The four sides of a box standing off the back, from its top surface down to the back -->
+{#snippet walls()}
+  <span class="wall wall-top" aria-hidden="true"></span>
+  <span class="wall wall-right" aria-hidden="true"></span>
+  <span class="wall wall-bottom" aria-hidden="true"></span>
+  <span class="wall wall-left" aria-hidden="true"></span>
+{/snippet}
+
 <div
   class="turn-stage"
   class:is-dragging={dragging}
@@ -88,33 +157,22 @@
       ></button>
     </div>
 
-    <!-- The back of the frame (raw-wood moulding, plywood backing, hanger) or of a television
-         (black plastic, raised housing with vents, wall mount and connections), with the name on
-         a sticker (the television's rating label adds a barcode of it) -->
-    <div class="turn-face back" class:is-hidden={!flipped} inert={!flipped}>
+    <!-- The back of the frame (raw-wood moulding, plywood backing) or of a television (black
+         plastic panel), with the shadows of what stands off it; the wooden back carries the name
+         on a sticker -->
+    <div
+      class="turn-face back"
+      class:is-hidden={!flipped}
+      inert={!flipped}
+      style:--plywood-offset={back === "wood" ? placement.board.offset : undefined}
+      style:--plywood-tint={back === "wood" ? placement.board.tint : undefined}
+    >
       {#if back === "television"}
-        <span class="tv-housing" aria-hidden="true">
-          <span class="tv-vents"></span>
-          <span class="tv-mount"></span>
-          <span class="tv-ports"></span>
-        </span>
+        <span class="housing-shadow" aria-hidden="true"></span>
       {:else}
-        <span class="hanger" aria-hidden="true"></span>
+        <span class="hanger-shadow" aria-hidden="true"></span>
+        {@render sticker()}
       {/if}
-      <p class="sticker" id="{id}-label">
-        {label}
-        {#if barcode}
-          <svg
-            class="barcode"
-            style:--modules={barcode.width}
-            viewBox="0 0 {barcode.width} 1"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path d={barcode.path} />
-          </svg>
-        {/if}
-      </p>
       <button
         type="button"
         class="flip-hit"
@@ -125,10 +183,26 @@
         onpointercancel={guard.onpointercancel}
         onclick={onFlipClick}
       ></button>
-      <!-- After the turn button (which takes focus when the frame is turned), so Tab reaches it next;
-           above it, so it takes its own clicks -->
-      {#if backAction && back === "television"}
-        <div class="back-action">{@render backAction()}</div>
+    </div>
+
+    <!-- What really stands off the back, in 3D beside the faces (a face flattens its children):
+         the metal hanger, or the television's raised housing (with its rating label and, after
+         the back's turn button in Tab order, the Play / Pause button). Edge-on, their side walls
+         stick out past the frame -->
+    <div class="relief" class:is-hidden={!flipped} inert={!flipped}>
+      {#if back === "television"}
+        <div class="box tv-housing">
+          {@render walls()}
+          <span class="tv-vents" aria-hidden="true"></span>
+          <span class="tv-mount" aria-hidden="true"></span>
+          <span class="tv-ports" aria-hidden="true"></span>
+          {@render sticker()}
+          {#if backAction}
+            <div class="back-action">{@render backAction()}</div>
+          {/if}
+        </div>
+      {:else}
+        <span class="box hanger" aria-hidden="true">{@render walls()}</span>
       {/if}
     </div>
 
@@ -159,12 +233,15 @@
     --plywood: #dcc09a;
     --sticker: #f7f3ea;
     --sticker-ink: #24201b;
-    /* Plywood grain: wide tile (wider than any frame, so no visible repeat), stretched noise */
-    --plywood-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='400'%3E%3Cfilter id='p' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.2' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .16 0 0 0 1.25 -.5'/%3E%3C/filter%3E%3Cfilter id='g' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .15 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    /* Plywood grain: wide tile, stretched noise. Filter region = tile, so `stitchTiles` makes it
+       seamless (each back shows a random cut of it) */
+    --plywood-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='400'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.2' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .16 0 0 0 1.25 -.5'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .15 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
     /* Colour of the edges' back half (where they meet the back) */
     --edge-back: var(--wood-shade);
     /* A frame is a few centimetres deep */
     --frame-depth: clamp(6px, 3cqi, 16px);
+    /* Width of the back's outer rim (border of the back face; the relief layer sits inside it) */
+    --back-rim: calc(var(--frame-width, 6px) * 2.6);
     /* Turning, the frame comes off the wall: 0 at rest (and flat against it), 1 edge-on */
     --angle: calc(var(--turn-angle) + var(--hover-angle));
     --lift: max(sin(var(--angle)), -1 * sin(var(--angle)));
@@ -272,36 +349,134 @@
     place-items: center;
     padding: 12%;
     overflow: clip;
-    border: calc(var(--frame-width, 6px) * 1.8) solid var(--wood);
-    border-top-color: color-mix(in srgb, var(--wood) 88%, white);
+    /* The moulding's raw back rim stands proud of the recessed plywood: wider than the moulding
+       on the front, lit from above (lighter top rail, shaded bottom one), and it shades the
+       plywood along its top and left rails, with a dark seam where the two meet */
+    border: var(--back-rim) solid var(--wood);
+    border-top-color: color-mix(in srgb, var(--wood) 84%, white);
+    border-left-color: color-mix(in srgb, var(--wood) 94%, white);
+    border-right-color: color-mix(in srgb, var(--wood) 92%, black);
     border-bottom-color: var(--wood-shade);
     background:
-      var(--plywood-texture) 0 0 / 1200px 400px,
-      var(--plywood);
+      var(--plywood-texture) var(--plywood-offset, 0 0) / 1200px 400px,
+      color-mix(in srgb, var(--plywood), var(--plywood-tint, transparent 0%));
     box-shadow:
-      inset 0 0 0 1px rgb(60 40 20 / 0.25),
-      inset 0 0 1.5rem rgb(60 40 20 / 0.18),
+      inset 0 0 0 1px rgb(60 40 20 / 0.4),
+      inset 0 clamp(4px, 1.4cqi, 8px) clamp(5px, 1.8cqi, 11px) rgb(50 32 16 / 0.48),
+      inset clamp(3px, 1cqi, 6px) 0 clamp(4px, 1.3cqi, 8px) -1px rgb(50 32 16 / 0.28),
+      inset 0 -1px 0 1px rgb(255 240 210 / 0.18),
+      inset 0 0 1.5rem rgb(60 40 20 / 0.12),
       var(--frame-shadow);
     transform: rotateY(180deg) translateZ(calc(var(--frame-depth) / 2));
   }
 
-  /* Sawtooth hanger near the top edge */
-  .hanger {
+  /* The relief layer: the back's plane (inside its rim), turned and pushed back like the back
+     face, but keeping its children in 3D. No opacity, filter or overflow here (flattening) */
+  .relief {
+    position: absolute;
+    inset: var(--back-rim);
+    pointer-events: none;
+    transform-style: preserve-3d;
+    transform: rotateY(180deg) translateZ(calc(var(--frame-depth) / 2));
+  }
+
+  /* A box standing off the back: its top surface is pushed out by --depth, the walls run from its
+     edges back down to the back. The top surface (and what is on it) hides when the frame shows
+     its front; the walls are solid from both sides and simply hidden behind the frame */
+  .box {
+    position: absolute;
+    transform-style: preserve-3d;
+    transform: translateZ(var(--depth));
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .box > :not(.wall) {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .wall {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .wall-top {
+    inset: 0 0 auto;
+    height: var(--depth);
+    transform-origin: top;
+    transform: rotateX(-90deg);
+    background: var(--wall-top);
+  }
+
+  .wall-bottom {
+    inset: auto 0 0;
+    height: var(--depth);
+    transform-origin: bottom;
+    transform: rotateX(90deg);
+    background: var(--wall-bottom);
+  }
+
+  .wall-left {
+    inset: 0 auto 0 0;
+    width: var(--depth);
+    transform-origin: left;
+    transform: rotateY(90deg);
+    background: var(--wall-left);
+  }
+
+  .wall-right {
+    inset: 0 0 0 auto;
+    width: var(--depth);
+    transform-origin: right;
+    transform: rotateY(-90deg);
+    background: var(--wall-right);
+  }
+
+  /* Sawtooth hanger near the top edge: a metal strip standing a few millimetres off the plywood,
+     with a nail at each end; its shadow is painted on the back */
+  .hanger,
+  .hanger-shadow {
     position: absolute;
     top: 7%;
     left: 50%;
-    width: clamp(1.5rem, 14cqi, 3rem);
-    height: clamp(5px, 1.6cqi, 8px);
+    width: clamp(1.75rem, 15cqi, 3.25rem);
+    height: clamp(6px, 2cqi, 10px);
     translate: -50% 0;
-    background: repeating-linear-gradient(90deg, #77736c 0 2px, #9a968e 2px 4px);
     border-radius: 1px;
-    box-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+  }
+
+  .hanger {
+    --depth: clamp(3px, 1.1cqi, 7px);
+    --nail: clamp(5px, 1.8cqi, 9px);
+    --wall-top: #c4c0b8;
+    --wall-bottom: #57534c;
+    --wall-left: #9d9991;
+    --wall-right: #6f6b64;
+    background:
+      radial-gradient(circle closest-side, #d9d6cf 30%, #6d6961 60%, transparent 75%) left center /
+        var(--nail) var(--nail) no-repeat,
+      radial-gradient(circle closest-side, #d9d6cf 30%, #6d6961 60%, transparent 75%) right center /
+        var(--nail) var(--nail) no-repeat,
+      linear-gradient(rgb(255 255 255 / 0.35), transparent 45%, rgb(0 0 0 / 0.25)),
+      repeating-linear-gradient(90deg, #77736c 0 2px, #a29e96 2px 4px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 -1px 0 rgb(0 0 0 / 0.35);
+  }
+
+  /* Its footprint on the plywood: only the shadow shows (the strip covers the rest) */
+  .hanger-shadow {
+    box-shadow:
+      1px 3px 2px rgb(40 26 12 / 0.5),
+      2px 6px 8px -1px rgb(40 26 12 / 0.4);
   }
 
   .sticker {
     max-width: 100%;
     padding: clamp(0.4rem, 2.6cqi, 0.8rem) clamp(0.7rem, 4.5cqi, 1.3rem);
-    rotate: -2deg;
+    rotate: var(--sticker-rotate, -2deg);
+    translate: var(--sticker-x, 0) var(--sticker-y, 0);
     background: var(--sticker);
     color: var(--sticker-ink);
     font-size: clamp(0.9375rem, 5cqi, 1.375rem);
@@ -328,30 +503,59 @@
     --edge-back: var(--tv-rim);
   }
 
+  /* As on the wooden backs: the casing's outer rim stands proud of the back panel, wider than
+     the moulding on the front and lit from above (per-side shades), and it shades the panel along
+     its top and left edges, with a dark seam where the two meet */
+  .turn-stage.is-television {
+    --back-rim: calc(var(--frame-width, 6px) * 1.7);
+  }
+
   .is-television .turn-face.back {
-    border: max(3px, calc(var(--frame-width, 6px) * 0.8)) solid var(--tv-rim);
+    border: var(--back-rim) solid var(--tv-rim);
+    border-top-color: #2c2c30;
+    border-left-color: #222225;
+    border-right-color: #141416;
+    border-bottom-color: #0d0d0f;
     background:
       var(--tv-texture) 0 0 / 160px 160px,
       linear-gradient(var(--tv-shell-hi), var(--tv-shell) 45%, var(--tv-shell-lo));
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.08),
-      inset 0 0 0 1px rgb(0 0 0 / 0.5),
+      inset 0 0 0 1px rgb(0 0 0 / 0.6),
+      inset 0 clamp(3px, 1cqi, 7px) clamp(4px, 1.4cqi, 10px) rgb(0 0 0 / 0.55),
+      inset clamp(2px, 0.8cqi, 5px) 0 clamp(3px, 1.1cqi, 8px) -1px rgb(0 0 0 / 0.38),
+      inset 0 -1px 0 1px rgb(255 255 255 / 0.05),
       var(--frame-shadow);
   }
 
-  /* The raised rear housing, lit from above */
-  .tv-housing {
+  /* The raised rear housing, a box standing a centimetre or so off the panel, lit from above
+     (bevelled top edges, lighter top wall); its shadow is painted on the panel */
+  .tv-housing,
+  .housing-shadow {
     position: absolute;
     inset: 14% 15% 12%;
-    border-radius: clamp(4px, 2cqi, 14px);
+    border-radius: 3px;
+  }
+
+  .tv-housing {
+    --depth: clamp(6px, 2.2cqi, 14px);
+    --wall-top: #3b3b40;
+    --wall-bottom: #121214;
+    --wall-left: #2a2a2e;
+    --wall-right: #1b1b1e;
     background:
       var(--tv-texture) 0 0 / 160px 160px,
       linear-gradient(var(--tv-shell-hi), var(--tv-shell) 60%);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      inset 0 -1px 0 rgb(0 0 0 / 0.45),
-      0 2px 3px rgb(0 0 0 / 0.35),
-      0 6px 14px -6px rgb(0 0 0 / 0.55);
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 1px 0 0 rgb(255 255 255 / 0.05),
+      inset -1px 0 0 rgb(0 0 0 / 0.3),
+      inset 0 -1px 0 rgb(0 0 0 / 0.5);
+  }
+
+  .housing-shadow {
+    box-shadow:
+      1px 3px 3px rgb(0 0 0 / 0.45),
+      3px 10px 18px -6px rgb(0 0 0 / 0.6);
   }
 
   /* Two rows of ventilation slots along the top */
@@ -361,12 +565,20 @@
       var(--tv-hole) 0 clamp(2px, 0.45cqi, 4px),
       transparent 0 clamp(5px, 1.25cqi, 10px)
     );
+    /* The lit lower lip of each slot, 1px beneath it: the slots read as cut into the plastic */
+    --lips: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.1) 0 clamp(2px, 0.45cqi, 4px),
+      transparent 0 clamp(5px, 1.25cqi, 10px)
+    );
     position: absolute;
     inset: 9% 12% auto;
     height: 13%;
     background:
-      var(--slots) top / 100% 36% no-repeat,
-      var(--slots) bottom / 100% 36% no-repeat;
+      var(--slots) left 0 top 0 / 100% 36% no-repeat,
+      var(--slots) left 0 bottom 0 / 100% 36% no-repeat,
+      var(--lips) left 0 top 1px / 100% 36% no-repeat,
+      var(--lips) left 0 bottom -1px / 100% 36% no-repeat;
   }
 
   /* Wall mount (VESA): four threaded holes */
@@ -416,11 +628,12 @@
     position: absolute;
     display: flex;
     flex-direction: column;
-    left: 20%;
-    bottom: 15.5%;
-    max-width: 34%;
+    left: 7%;
+    bottom: 5%;
+    max-width: 48%;
     padding: clamp(0.3rem, 1.3cqi, 0.6rem) clamp(0.45rem, 1.9cqi, 0.8rem);
     rotate: none;
+    translate: none;
     border-radius: 1px;
     background: var(--tv-label);
     color: var(--tv-label-ink);
@@ -446,14 +659,15 @@
     shape-rendering: crispEdges;
   }
 
-  /* Next to the connection panel, above the turn button. Its own compositing layer: hover, press
-     and label changes then repaint only the control, not a patch of the textured back (which,
-     rotated in 3D, left 1px seams beside it) */
+  /* On the housing next to the connection panel (the only thing in the relief that takes pointer
+     input; clicks elsewhere fall through to the back's turn button). Its own compositing layer:
+     hover, press and label changes then repaint only the control, not a patch of the textured
+     housing (which, rotated in 3D, left 1px seams beside it) */
   .back-action {
     position: absolute;
-    right: 20%;
-    bottom: 31%;
-    z-index: 2;
+    right: 7%;
+    bottom: 26%;
+    pointer-events: auto;
     will-change: transform;
   }
 
@@ -488,14 +702,27 @@
     }
 
     .turn-face,
-    .turn-face.back {
+    .turn-face.back,
+    .relief {
       transform: none;
       transition:
         opacity 0.15s ease,
         visibility 0s;
     }
 
-    .turn-face.is-hidden {
+    /* Flat: the boxes lie on the back */
+    .relief,
+    .box {
+      transform: none;
+      transform-style: flat;
+    }
+
+    .wall {
+      display: none;
+    }
+
+    .turn-face.is-hidden,
+    .relief.is-hidden {
       opacity: 0;
       visibility: hidden;
       transition:
@@ -510,10 +737,20 @@
 
   @media (forced-colors: active) {
     .edge,
+    .wall,
     .hanger,
-    .tv-housing,
+    .hanger-shadow,
+    .housing-shadow,
+    .tv-vents,
+    .tv-mount,
+    .tv-ports,
     .turn-shadow {
       display: none;
+    }
+
+    .tv-housing {
+      background: none;
+      box-shadow: none;
     }
 
     .turn-face.back,
