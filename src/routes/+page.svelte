@@ -55,14 +55,14 @@
     return Math.max(...ratios) / narrowest <= 1.1 ? String(narrowest) : undefined;
   }
 
-  const paintingRatio = frameRatio(paintings);
+  // The first picture (beneath the card) hangs as one of the paintings: same frame size
+  const paintingRatio = frameRatio([heroPainting, ...paintings]);
   const printRatio = frameRatio(prints);
 
-  // Rendered artwork width inside frame + mat (≈ 83% of the column): the hero frame is at most
-  // 29rem wide (the paintings' size); paintings two columns from 640px, prints three from 1000px
-  // (two otherwise), one column (max 26rem) on phones
+  // Rendered artwork width inside frame + mat (≈ 83% of the column): paintings (and the hero
+  // frame, sized like them) two columns from 640px, prints three from 1000px (two otherwise), one
+  // column (max 26rem) on phones
   const untitled = m["work.untitled"]();
-  const heroSizes = "(min-width: 560px) 385px, 80vw";
   const paintingSizes = "(min-width: 1120px) 392px, (min-width: 640px) 36vw, 80vw";
   const printSizes =
     "(min-width: 1120px) 252px, (min-width: 1000px) 24vw, (min-width: 640px) 36vw, 80vw";
@@ -112,12 +112,12 @@
 
       <!-- `/#work` (the old /work URL redirects here) lands with the frame centred on screen -->
       <div class="hero-frame-view" id="work">
-        <div class="hero-frame">
+        <div class="hero-frame" style:--frame-ratio={paintingRatio}>
           <GalleryImage
             src={heroPainting.src}
             alt={heroPainting.alt}
             backLabel={heroPainting.title ?? untitled}
-            sizes={heroSizes}
+            sizes={paintingSizes}
             loading="eager"
             pictureFrame
           />
@@ -180,6 +180,8 @@
     /* Block padding of the hero view plus some air; keeps the card within one screen */
     --card-reserved: 5rem;
     --gallery-pad: clamp(1.25rem, 4vw, 3rem);
+    /* Column gap of the gallery; the hero frame is sized from it too */
+    --gap-col: clamp(2rem, 6vw, 5rem);
 
     /* Tilted / thrown card edges must never cause sideways scrolling (clip, unlike hidden,
        does not create a scroll container, so the sticky hero keeps working) */
@@ -192,12 +194,19 @@
   .hero-frame-view {
     display: grid;
     place-items: center;
-    padding: var(--space-md) clamp(1rem, 4vw, 2rem);
   }
 
   .hero-view {
     min-height: 100vh;
     min-height: 100svh;
+    padding: var(--space-md) clamp(1rem, 4vw, 2rem);
+  }
+
+  /* The gallery's content box, so the frame can take a painting column's width */
+  .hero-frame-view {
+    max-width: var(--max-width-gallery);
+    margin-inline: auto;
+    padding: var(--space-md) var(--gallery-pad);
   }
 
   /* Full width: the card is an inline-size container (no intrinsic width), so a shrink-to-fit
@@ -208,9 +217,17 @@
     width: 100%;
   }
 
-  /* As large as the paintings that follow (clearly larger than the card), within one screen */
+  /* Exactly as large as the paintings that follow (one column, same frame ratio; clearly larger
+     than the card), unless that would not fit one screen */
   .hero-frame {
-    width: min(100%, 29rem, max(14rem, calc((100svh - var(--card-reserved)) * 0.7)));
+    --fit-screen: max(14rem, calc((100svh - var(--card-reserved)) * 0.7));
+    width: min(100%, 26rem, var(--fit-screen));
+  }
+
+  @media (min-width: 640px) {
+    .hero-frame {
+      width: min((100% - var(--gap-col)) / 2, var(--fit-screen));
+    }
   }
 
   /* Scrubbed layout: the card's view sticks for one screen of scrolling, during which the card
@@ -317,7 +334,6 @@
 
   .gallery {
     --gap-row: clamp(3.5rem, 8vw, 6rem);
-    --gap-col: clamp(2rem, 6vw, 5rem);
     max-width: var(--max-width-gallery);
     margin: 0 auto;
     /* The hero view already leaves space beneath the centred frame */

@@ -67,8 +67,6 @@
     --frame-hi-light: #45413b;
     --frame-mid-light: #2c2a26;
     --frame-lo-light: #191816;
-    --mat-color-light: #fdfcf9;
-    --mat-core-light: #e4dfd4;
     --frame-shadow-light:
       0 1px 1px rgba(40, 32, 24, 0.14), 0 14px 26px -14px rgba(40, 32, 24, 0.45);
 
@@ -92,8 +90,6 @@
     --frame-hi-dark: #57534c;
     --frame-mid-dark: #3d3a35;
     --frame-lo-dark: #282622;
-    --mat-color-dark: #262522;
-    --mat-core-dark: #4a4741;
     --frame-shadow-dark: 0 1px 1px rgba(0, 0, 0, 0.55), 0 16px 30px -12px rgba(0, 0, 0, 0.9);
 
     /* Active Tokens (Default Light + Fallback) */
@@ -110,8 +106,9 @@
     --frame-hi: var(--frame-hi-light);
     --frame-mid: var(--frame-mid-light);
     --frame-lo: var(--frame-lo-light);
-    --mat-color: var(--mat-color-light);
-    --mat-core: var(--mat-core-light);
+    /* Passe-partout (and its cut edge): white in both themes, like a real mat */
+    --mat-color: #fdfcf9;
+    --mat-core: #e4dfd4;
     --frame-shadow: var(--frame-shadow-light);
 
     /* Typography */
@@ -145,8 +142,6 @@
       --frame-hi: var(--frame-hi-dark);
       --frame-mid: var(--frame-mid-dark);
       --frame-lo: var(--frame-lo-dark);
-      --mat-color: var(--mat-color-dark);
-      --mat-core: var(--mat-core-dark);
       --frame-shadow: var(--frame-shadow-dark);
     }
   }
@@ -172,8 +167,6 @@
     --frame-hi: var(--frame-hi-dark);
     --frame-mid: var(--frame-mid-dark);
     --frame-lo: var(--frame-lo-dark);
-    --mat-color: var(--mat-color-dark);
-    --mat-core: var(--mat-core-dark);
     --frame-shadow: var(--frame-shadow-dark);
   }
 
