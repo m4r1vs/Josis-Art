@@ -118,17 +118,10 @@
     }
   }
 
+  /* Light tokens are the :root defaults and the dark media rule skips [data-theme="light"],
+     so forcing light only needs to pin the UA color scheme */
   :global(:root[data-theme="light"]) {
     color-scheme: light;
-    --bg-color: var(--bg-color-light);
-    --surface-color: var(--surface-color-light);
-    --text-color: var(--text-color-light);
-    --muted-color: var(--muted-color-light);
-    --border-color: var(--border-color-light);
-    --accent-color: var(--accent-color-light);
-    --wall-vignette: var(--wall-vignette-light);
-    --wall-grain-opacity: var(--wall-grain-opacity-light);
-    --wall-grain-blend: var(--wall-grain-blend-light);
   }
 
   :global(:root[data-theme="dark"]) {
@@ -161,8 +154,6 @@
     position: relative;
     isolation: isolate;
     background-color: var(--bg-color);
-    background-image: var(--wall-vignette);
-    background-attachment: fixed;
     color: var(--text-color);
     font-family: var(--font-family);
     font-weight: 400;
@@ -187,6 +178,17 @@
     background-size: 240px 240px;
     opacity: var(--wall-grain-opacity);
     mix-blend-mode: var(--wall-grain-blend);
+  }
+
+  /* Viewport-fixed wall vignette beneath the grain. A fixed layer is composited once,
+     unlike background-attachment: fixed, which forces a full repaint on every scroll */
+  :global(body::after) {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-image: var(--wall-vignette);
   }
 
   :global(::selection) {

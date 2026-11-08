@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { Button, GalleryImage, GalleryVideo } from "$lib/components";
+  import { m } from "$lib/paraglide/messages.js";
+  import { localizeHref } from "$lib/paraglide/runtime";
   import art1 from "$lib/assets/art/art-1.jpeg?enhanced";
   import art2 from "$lib/assets/art/art-2.jpeg?enhanced";
   import art3 from "$lib/assets/art/art-3.jpeg?enhanced";
@@ -8,69 +11,73 @@
   type ThemeMode = "system" | "light" | "dark";
   let themeMode = $state<ThemeMode>("system");
 
+  // Diptych columns are roughly half the gallery width (single column at ≤720px)
+  const diptychSizes = "(min-width: 1120px) 490px, (min-width: 721px) 44vw, 100vw";
+
+  // data-theme lives on <html> and survives client-side navigation, so adopt
+  // whatever is already applied instead of assuming "system" on every mount
+  onMount(() => {
+    const current = document.documentElement.dataset.theme;
+    if (current === "light" || current === "dark") themeMode = current;
+  });
+
   function setTheme(mode: ThemeMode) {
     themeMode = mode;
-    if (typeof document !== "undefined") {
-      if (mode === "system") {
-        document.documentElement.removeAttribute("data-theme");
-      } else {
-        document.documentElement.setAttribute("data-theme", mode);
-      }
+    if (mode === "system") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", mode);
     }
   }
 </script>
 
 <svelte:head>
-  <title>Design System &amp; Components — Josis Art</title>
+  <title>{m["demo.meta_title"]()}</title>
 </svelte:head>
 
 <div class="gallery-page">
   <header class="gallery-header">
     <div class="header-top">
       <div class="identity">
-        <span class="catalog-tag">Archive // Index 2000–2026</span>
-        <h1>Josi's Art — Exhibition &amp; Design Language</h1>
+        <span class="catalog-tag">{m["demo.catalog_tag"]()}</span>
+        <h1>{m["demo.heading"]()}</h1>
       </div>
 
-      <div class="header-controls" role="group" aria-label="Appearance controls">
+      <div class="header-controls" role="group" aria-label={m["demo.appearance_controls"]()}>
         <Button
           secondary={themeMode !== "system"}
           onclick={() => setTheme("system")}
           aria-pressed={themeMode === "system"}
         >
-          System
+          {m["demo.theme_system"]()}
         </Button>
         <Button
           secondary={themeMode !== "light"}
           onclick={() => setTheme("light")}
           aria-pressed={themeMode === "light"}
         >
-          Light
+          {m["demo.theme_light"]()}
         </Button>
         <Button
           secondary={themeMode !== "dark"}
           onclick={() => setTheme("dark")}
           aria-pressed={themeMode === "dark"}
         >
-          Dark
+          {m["demo.theme_dark"]()}
         </Button>
-        <Button href="/" secondary>Index</Button>
+        <Button href={localizeHref("/")} secondary>{m["demo.index_link"]()}</Button>
       </div>
     </div>
 
-    <p class="curatorial-note">
-      An ultra-minimalist white-cube exhibition language inspired by early-2000s gallery archives.
-      Set in <em>Reforma 1969</em>, structured with crisp 1px architectural hairlines, uncropped
-      proportions, and authentic museum wall placards.
-    </p>
+    <p class="curatorial-note">{m["demo.curatorial_note"]()}</p>
   </header>
 
   <main class="gallery-main">
     <!-- Section I: Exhibition Works (GalleryImage) -->
     <section class="exhibition-room" aria-labelledby="room-1-heading">
       <div class="room-header">
-        <span class="room-number">Room I</span>
-        <h2 id="room-1-heading">GalleryImage Component</h2>
+        <span class="room-number">{m["demo.room_label"]({ number: "I" })}</span>
+        <h2 id="room-1-heading">{m["demo.room_image_heading"]()}</h2>
       </div>
 
       <!-- Featured Framed Work with Info Text -->
@@ -88,7 +95,13 @@
       <!-- Two-Column Diptych -->
       <div class="diptych-grid">
         <div class="diptych-column">
-          <GalleryImage src={art2} alt="Lammsbräu" catalogNumber="Fig. 02" infoText="Lammsbräu" />
+          <GalleryImage
+            src={art2}
+            alt="Lammsbräu"
+            catalogNumber="Fig. 02"
+            infoText="Lammsbräu"
+            sizes={diptychSizes}
+          />
         </div>
 
         <div class="diptych-column">
@@ -98,6 +111,7 @@
             catalogNumber="Fig. 03"
             infoText="Kleine Kreatur"
             framed
+            sizes={diptychSizes}
           />
         </div>
       </div>
@@ -105,13 +119,18 @@
       <!-- Minimal GalleryImage without infoText -->
       <div class="diptych-grid compact-grid">
         <div class="diptych-column">
-          <p class="variant-caption">With <code>infoText</code> prop:</p>
-          <GalleryImage src={art3} alt="Kleine Kreatur" infoText="Kleine Kreatur" />
+          <p class="variant-caption">{m["demo.variant_with"]()} <code>infoText</code></p>
+          <GalleryImage
+            src={art3}
+            alt="Kleine Kreatur"
+            infoText="Kleine Kreatur"
+            sizes={diptychSizes}
+          />
         </div>
 
         <div class="diptych-column">
-          <p class="variant-caption">Without <code>infoText</code> prop:</p>
-          <GalleryImage src={art2} alt="Lammsbräu" />
+          <p class="variant-caption">{m["demo.variant_without"]()} <code>infoText</code></p>
+          <GalleryImage src={art2} alt="Lammsbräu" sizes={diptychSizes} />
         </div>
       </div>
     </section>
@@ -119,49 +138,59 @@
     <!-- Section II: Moving Image Installation (GalleryVideo) -->
     <section class="exhibition-room" aria-labelledby="room-2-heading">
       <div class="room-header">
-        <span class="room-number">Room II</span>
-        <h2 id="room-2-heading">GalleryVideo Component</h2>
+        <span class="room-number">{m["demo.room_label"]({ number: "II" })}</span>
+        <h2 id="room-2-heading">{m["demo.room_video_heading"]()}</h2>
       </div>
 
       <div class="video-installation">
-        <GalleryVideo src={video1} catalogNumber="Fig. 04" infoText="Atelier" framed />
+        <GalleryVideo
+          src={video1}
+          catalogNumber="Fig. 04"
+          infoText="Atelier"
+          framed
+          width={1920}
+          height={1080}
+        />
       </div>
     </section>
 
     <!-- Section III: Interactive Controls (Button) -->
     <section class="exhibition-room" aria-labelledby="room-3-heading">
       <div class="room-header">
-        <span class="room-number">Room III</span>
-        <h2 id="room-3-heading">Button Component</h2>
+        <span class="room-number">{m["demo.room_label"]({ number: "III" })}</span>
+        <h2 id="room-3-heading">{m["demo.room_button_heading"]()}</h2>
       </div>
 
       <div class="specimen-box">
         <div class="button-row">
           <div class="button-item">
-            <span class="specimen-label">Primary</span>
-            <Button>Inquire About Work</Button>
+            <span class="specimen-label">{m["demo.button_primary_label"]()}</span>
+            <Button>{m["demo.button_primary_text"]()}</Button>
           </div>
 
           <div class="button-item">
-            <span class="specimen-label">Secondary (<code>secondary</code> prop)</span>
-            <Button secondary>Download Exhibition PDF</Button>
+            <span class="specimen-label"
+              >{m["demo.button_secondary_label"]()} (<code>secondary</code>)</span
+            >
+            <Button secondary>{m["demo.button_secondary_text"]()}</Button>
           </div>
 
           <div class="button-item">
-            <span class="specimen-label">Anchor Link (<code>href</code> prop)</span>
+            <span class="specimen-label">{m["demo.button_anchor_label"]()} (<code>href</code>)</span
+            >
             <Button
               href="https://www.instagram.com/josis.atelier/"
               target="_blank"
               rel="noopener noreferrer"
               secondary
             >
-              Instagram Archive
+              {m["demo.button_anchor_text"]()}
             </Button>
           </div>
 
           <div class="button-item">
-            <span class="specimen-label">Disabled</span>
-            <Button disabled>Private Collection (Sold)</Button>
+            <span class="specimen-label">{m["demo.button_disabled_label"]()}</span>
+            <Button disabled>{m["demo.button_disabled_text"]()}</Button>
           </div>
         </div>
       </div>
@@ -170,65 +199,64 @@
     <!-- Section IV: Typography & Color System -->
     <section class="exhibition-room" aria-labelledby="room-4-heading">
       <div class="room-header">
-        <span class="room-number">Room IV</span>
-        <h2 id="room-4-heading">Typography &amp; Surface Palette</h2>
+        <span class="room-number">{m["demo.room_label"]({ number: "IV" })}</span>
+        <h2 id="room-4-heading">{m["demo.room_type_heading"]()}</h2>
       </div>
 
       <div class="type-grid">
         <div class="type-specimen">
-          <span class="specimen-label">Reforma 1969 Blanca (400 Normal)</span>
-          <p class="sample-blanca">
-            Form, material, and quiet observation in the white cube. ABCDEFGHIJKLMNOPQRSTUVWXYZ
-            0123456789
-          </p>
+          <span class="specimen-label">Reforma 1969 Blanca ({m["demo.weight_regular"]()})</span>
+          <p class="sample-blanca">{m["demo.sample_regular"]()}</p>
         </div>
 
         <div class="type-specimen">
-          <span class="specimen-label">Reforma 1969 Blanca Itálica (400 Italic)</span>
-          <p class="sample-blanca-italic">
-            Untitled (Study in Ocher and Ash), oil on raw linen, 120 × 95 cm.
-          </p>
+          <span class="specimen-label"
+            >Reforma 1969 Blanca Itálica ({m["demo.weight_italic"]()})</span
+          >
+          <p class="sample-blanca-italic">{m["demo.sample_italic"]()}</p>
         </div>
 
         <div class="type-specimen">
-          <span class="specimen-label">Reforma 1969 Negra (700 Bold)</span>
-          <p class="sample-negra">Exhibition Retrospective — Autumn / Winter Collection</p>
+          <span class="specimen-label">Reforma 1969 Negra ({m["demo.weight_bold"]()})</span>
+          <p class="sample-negra">{m["demo.sample_bold"]()}</p>
         </div>
 
         <div class="type-specimen">
-          <span class="specimen-label">Reforma 1969 Negra Itálica (700 Bold Italic)</span>
-          <p class="sample-negra-italic">Josi's Atelier — Contemporary Works &amp; Objects</p>
+          <span class="specimen-label"
+            >Reforma 1969 Negra Itálica ({m["demo.weight_bold_italic"]()})</span
+          >
+          <p class="sample-negra-italic">{m["demo.sample_bold_italic"]()}</p>
         </div>
       </div>
 
-      <div class="swatch-grid" aria-label="Color tokens">
+      <div class="swatch-grid" role="group" aria-label={m["demo.color_tokens"]()}>
         <div class="swatch swatch-bg">
           <span class="swatch-name">--bg-color</span>
-          <span class="swatch-role">Gallery Wall</span>
+          <span class="swatch-role">{m["demo.swatch_bg"]()}</span>
         </div>
         <div class="swatch swatch-surface">
           <span class="swatch-name">--surface-color</span>
-          <span class="swatch-role">Mat / Pedestal</span>
+          <span class="swatch-role">{m["demo.swatch_surface"]()}</span>
         </div>
         <div class="swatch swatch-text">
           <span class="swatch-name">--text-color</span>
-          <span class="swatch-role">Primary Ink</span>
+          <span class="swatch-role">{m["demo.swatch_text"]()}</span>
         </div>
         <div class="swatch swatch-muted">
           <span class="swatch-name">--muted-color</span>
-          <span class="swatch-role">Placard Caption</span>
+          <span class="swatch-role">{m["demo.swatch_muted"]()}</span>
         </div>
         <div class="swatch swatch-accent">
           <span class="swatch-name">--accent-color</span>
-          <span class="swatch-role">Terracotta / Ochre</span>
+          <span class="swatch-role">{m["demo.swatch_accent"]()}</span>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="gallery-footer">
-    <span>Josi's Art — Minimalist Portfolio System</span>
-    <a href="/">Return to Front Page</a>
+    <span>{m["demo.footer_tagline"]()}</span>
+    <a href={localizeHref("/")}>{m["demo.footer_back"]()}</a>
   </footer>
 </div>
 
@@ -405,6 +433,8 @@
   .type-specimen p {
     font-size: 1.25rem;
     line-height: 1.45;
+    /* Long unbroken specimen strings (A–Z) must wrap instead of overflowing the card */
+    overflow-wrap: anywhere;
   }
 
   .sample-blanca {

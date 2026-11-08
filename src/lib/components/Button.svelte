@@ -28,44 +28,54 @@
     href,
     type = "button",
     disabled = false,
+    class: className,
     children,
     ...rest
   }: Props = $props();
+
+  // The ↗ indicator marks links that leave the site or open a new tab
+  let isExternal = $derived(
+    href !== undefined &&
+      (/^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(href) || ("target" in rest && rest.target === "_blank"))
+  );
 </script>
 
 {#if href !== undefined}
+  <!-- A disabled link drops its href so it cannot be activated by keyboard or assistive tech -->
   <a
-    {href}
-    class="gallery-button"
+    href={disabled ? undefined : href}
+    role={disabled ? "link" : undefined}
+    class={["gallery-button", className]}
     class:is-secondary={secondary}
     class:is-disabled={disabled}
     aria-disabled={disabled ? "true" : undefined}
-    tabindex={disabled ? -1 : undefined}
-    {...rest as Omit<HTMLAnchorAttributes, "type">}
+    {...rest as Omit<HTMLAnchorAttributes, "type" | "class">}
   >
     <span class="button-label">{@render children()}</span>
-    <svg
-      class="button-arrow"
-      viewBox="0 0 12 12"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <path
-        d="M2.5 9.5L9.5 2.5M9.5 2.5H4M9.5 2.5V8"
-        stroke="currentColor"
-        stroke-width="1.25"
-        stroke-linecap="square"
-      />
-    </svg>
+    {#if isExternal}
+      <svg
+        class="button-arrow"
+        viewBox="0 0 12 12"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          d="M2.5 9.5L9.5 2.5M9.5 2.5H4M9.5 2.5V8"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linecap="square"
+        />
+      </svg>
+    {/if}
   </a>
 {:else}
   <button
     {type}
     {disabled}
-    class="gallery-button"
+    class={["gallery-button", className]}
     class:is-secondary={secondary}
-    {...rest as HTMLButtonAttributes}
+    {...rest as Omit<HTMLButtonAttributes, "class">}
   >
     <span class="button-label">{@render children()}</span>
   </button>
