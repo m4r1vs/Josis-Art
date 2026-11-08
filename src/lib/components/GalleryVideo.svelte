@@ -16,6 +16,8 @@
     ariaLabel?: string;
     /** Optional museum mat/pedestal border around the video */
     framed?: boolean;
+    /** Hang the media in a picture frame (moulding + passe-partout) */
+    pictureFrame?: boolean;
     /** Intrinsic video width (reserves layout space before metadata loads) */
     width?: number;
     /** Intrinsic video height (reserves layout space before metadata loads) */
@@ -29,6 +31,7 @@
     poster,
     ariaLabel,
     framed = false,
+    pictureFrame = false,
     width,
     height
   }: Props = $props();
@@ -62,7 +65,7 @@
   }
 </script>
 
-<GalleryFigure {infoText} {catalogNumber} {framed}>
+<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame}>
   <video
     bind:this={video}
     bind:paused

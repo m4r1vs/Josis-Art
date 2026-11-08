@@ -8,18 +8,36 @@
     catalogNumber?: string;
     /** Optional museum mat/pedestal border around the media */
     framed?: boolean;
+    /**
+     * Hang the media in a picture frame: moulding + passe-partout (`--frame-mat` sets the mat
+     * width, `0px` for none; `--frame-ratio` gives the mat window a fixed aspect ratio)
+     */
+    pictureFrame?: boolean;
     /** The artwork media; give the media element the `artwork-media` class */
     children: Snippet;
     /** Optional trailing control rendered at the end of the placard */
     placardAction?: Snippet;
   }
 
-  let { infoText, catalogNumber, framed = false, children, placardAction }: Props = $props();
+  let {
+    infoText,
+    catalogNumber,
+    framed = false,
+    pictureFrame = false,
+    children,
+    placardAction
+  }: Props = $props();
 </script>
 
-<figure class="gallery-piece" class:is-framed={framed}>
+<figure class="gallery-piece" class:is-framed={framed} class:is-picture-framed={pictureFrame}>
   <div class="artwork-stage">
-    {@render children()}
+    {#if pictureFrame}
+      <div class="frame-window">
+        {@render children()}
+      </div>
+    {:else}
+      {@render children()}
+    {/if}
   </div>
 
   {#if infoText || catalogNumber || placardAction}
@@ -78,6 +96,53 @@
     border: none;
   }
 
+  /* Picture frame: the moulding is a real border (four shades meet in mitred corners, lit from
+     above), the mat is padding; shadows only add depth, so forced colors keeps a double rule */
+  .is-picture-framed {
+    container-type: inline-size;
+  }
+
+  .is-picture-framed .artwork-stage {
+    --frame-width: clamp(4px, 1.6cqi, 9px);
+    --mat-width: var(--frame-mat, clamp(14px, 7cqi, 40px));
+    padding: var(--mat-width) var(--mat-width) calc(var(--mat-width) * 1.15);
+    border: var(--frame-width) solid var(--frame-mid);
+    border-top-color: var(--frame-hi);
+    border-bottom-color: var(--frame-lo);
+    background-color: var(--mat-color);
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.2),
+      inset 0 3px 5px -2px rgba(0, 0, 0, 0.2),
+      var(--frame-shadow);
+  }
+
+  .frame-window {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    aspect-ratio: var(--frame-ratio, auto);
+  }
+
+  .is-picture-framed .artwork-stage :global(.artwork-media) {
+    border: none;
+  }
+
+  /* Placeholder while loading, and the cut edge of the mat around the window */
+  .is-picture-framed .artwork-stage :global(img.artwork-media) {
+    background-color: var(--surface-color);
+    box-shadow: 0 0 0 1px var(--mat-core);
+  }
+
+  .is-picture-framed .artwork-stage :global(video.artwork-media) {
+    background-color: #0d0d0c;
+  }
+
+  .is-picture-framed .gallery-placard {
+    margin-top: 0.875rem;
+    padding-top: 0;
+    border-top: none;
+  }
+
   .gallery-placard {
     display: flex;
     align-items: baseline;
@@ -115,6 +180,15 @@
     .is-framed .artwork-stage,
     .gallery-placard {
       border-color: CanvasText;
+    }
+
+    .is-picture-framed .artwork-stage {
+      border-width: 1px;
+      border-color: CanvasText;
+    }
+
+    .is-picture-framed .artwork-stage :global(.artwork-media) {
+      outline: 1px solid CanvasText;
     }
   }
 </style>

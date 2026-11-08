@@ -13,6 +13,8 @@
     catalogNumber?: string;
     /** Optional museum mat/pedestal border around the image */
     framed?: boolean;
+    /** Hang the media in a picture frame (moulding + passe-partout) */
+    pictureFrame?: boolean;
     /** Loading strategy (defaults to "lazy") */
     loading?: "lazy" | "eager";
     /** Responsive sizes attribute when using enhanced images */
@@ -29,6 +31,7 @@
     infoText,
     catalogNumber,
     framed = false,
+    pictureFrame = false,
     loading = "lazy",
     sizes = "(min-width: 1024px) 800px, 100vw",
     width,
@@ -36,7 +39,7 @@
   }: Props = $props();
 </script>
 
-<GalleryFigure {infoText} {catalogNumber} {framed}>
+<GalleryFigure {infoText} {catalogNumber} {framed} {pictureFrame}>
   {#if typeof src === "string"}
     <img class="artwork-media" {src} {alt} {width} {height} {loading} decoding="async" />
   {:else}

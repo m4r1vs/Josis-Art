@@ -5,7 +5,7 @@
 - **Project Name:** `josis-art` (Josi's Art)
 - **Live URL:** [https://josis.art](https://josis.art)
 - **Repository:** `git@gitlab.com:m4r1vs/JosisArt.git` (`master` branch)
-- **Current Status:** The landing page (`/`) is a flippable business card for the artist **Josepha Katharina Espírito Santo** (back: name, email, Instagram `https://www.instagram.com/josis.atelier/`, a link to `/work` (shown as `josis.art/work`) + PayPal `https://www.paypal.me/josephaesanto` on paper; front, **shown first**: a full-bleed artwork, `src/lib/assets/card/card-image.png`), with 3D tilt, swipe-to-flip, an intro "almost flip" hint and ~0.4 mm card thickness. `/work` showcases the artworks (7 pictures, 3 films) with the gallery components. `/demo` is a **frozen prototype** of the gallery design system ("Reforma 1969" white-cube look) and keeps its own older copy ("Josi's Art"); do not update it when changing the site's identity. All pages are fully translated (`en` / `de`). Technical identifiers keep the `josis` names (domain `josis.art`, package `josis-art`, repo).
+- **Current Status:** The landing page (`/`) is a flippable business card for the artist **Josepha Katharina Espírito Santo** (back: name, email, Instagram `https://www.instagram.com/josis.atelier/`, a link to `/work` (shown as `josis.art/work`) + PayPal `https://www.paypal.me/josephaesanto` on paper; front, **shown first**: a full-bleed artwork, `src/lib/assets/card/card-image.png`), with 3D tilt, swipe-to-flip, an intro "almost flip" hint and ~0.4 mm card thickness. `/work` showcases the artworks (7 pictures, 3 films) with the gallery components, each hung in a CSS picture frame. `/demo` is a **frozen prototype** of the gallery design system ("Reforma 1969" white-cube look) and keeps its own older copy ("Josi's Art"); do not update it when changing the site's identity. All pages are fully translated (`en` / `de`). Technical identifiers keep the `josis` names (domain `josis.art`, package `josis-art`, repo).
 
 ---
 
@@ -74,7 +74,7 @@
 │   │   │   ├── index.ts          # Public exports: Button, GalleryImage, GalleryVideo, LanguageSwitcher
 │   │   │   ├── BusinessCard.svelte # INTERNAL (not exported, import by path): flippable tilting card used on `/` (artwork front, paper back)
 │   │   │   ├── Button.svelte     # <button> or <a> (when `href` is set); `secondary`, `disabled` variants; bindable `ref`
-│   │   │   ├── GalleryFigure.svelte # INTERNAL (not exported): shared figure / frame / placard markup + CSS
+│   │   │   ├── GalleryFigure.svelte # INTERNAL (not exported): shared figure / mat (`framed`) / picture frame (`pictureFrame`) / placard markup + CSS
 │   │   │   ├── GalleryImage.svelte  # Artwork image (enhanced `Picture` or URL string) inside GalleryFigure
 │   │   │   ├── GalleryVideo.svelte  # Muted looping video (plays only while ≥25% visible) with localized Play/Pause placard control
 │   │   │   └── LanguageSwitcher.svelte # Footer language nav (one link per locale, full-reload navigation)
@@ -84,7 +84,7 @@
 │       ├── +layout.svelte        # Fonts, design tokens (light/dark + data-theme override), reset, wall texture, default <title>
 │       ├── +page.svelte          # Landing page: visually hidden <h1> (name), <BusinessCard />, SEO head (canonical, hreflang, Open Graph), footer
 │       ├── work/
-│       │   └── +page.svelte      # Portfolio: pictures (paintings 2-col, prints 3-col) + films, catalog numbers, SEO head, footer
+│       │   └── +page.svelte      # Portfolio: framed pictures (paintings in pairs, prints 3-up) + framed films, SEO head, footer
 │       └── demo/
 │           └── +page.svelte      # Design-system prototype: components, type specimens, color swatches, theme toggle
 ├── static/
@@ -128,7 +128,7 @@
   - Keep markup out of messages: render inline elements next to the message instead (e.g. `{m["demo.variant_with"]()} <code>infoText</code>`); do not use `{@html}`.
   - The artist's name, email and Instagram handle live in `site.*`. Never hard-code them in markup or repeat them in new messages; pass them as parameters (`{name}`). Known exception: the old "Josi's Art" strings in `demo.*`, because `/demo` is a frozen prototype.
   - `aria-label`s must **start with the element's visible text** (WCAG 2.5.3 Label in Name), e.g. visible "Contact" → label "Contact: show details". Buttons without visible text (like the card's `.flip-hit`) just need a descriptive label.
-  - Not translated: language autonyms in the switcher, "Instagram", artwork titles (e.g. "Familienportrait", "Lammsbräu", "Flaschen", "Hände", "Kuss", "Whale" — set as `title` in the `/work` arrays; untitled pieces only show their catalog number), font cut names, CSS token names, catalog numbers ("Fig. 01").
+  - Not translated: language autonyms in the switcher, "Instagram", artwork titles (e.g. "Familienportrait", "Lammsbräu", "Flaschen", "Hände", "Kuss", "Whale" — set as `title` in the `/work` arrays; untitled pieces get no placard), font cut names, CSS token names, the catalog numbers on `/demo` ("Fig. 01").
   - Avoid `ß` in strings rendered with `text-transform: uppercase` (it becomes "SS"); use non-breaking spaces (`\u00a0`) in measurements like `120 × 95 cm`.
 
 ### 4.3 Styling & Design System
@@ -144,6 +144,8 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
   | `--muted-color` | `#666560` | `#9e9c94` | Placard captions, secondary text |
   | `--border-color` | `#dcd9d0` | `#2c2b28` | 1px hairlines |
   | `--accent-color` | `#994d38` | `#e07a5f` | Terracotta accent, focus outlines, hover, selection |
+
+  Picture frame tokens (same light/dark pattern): `--frame-hi` / `--frame-mid` / `--frame-lo` (moulding top / sides / bottom, warm black in light, graphite in dark), `--mat-color` (cream / charcoal passe-partout), `--mat-core` (cut edge of the mat around the artwork), `--frame-shadow` (cast on the wall).
 
   Wall effects: `--wall-vignette` (radial gradient on a fixed `body::after` layer), `--wall-texture` (inline SVG noise on a fixed `body::before` layer) with `--wall-grain-opacity` / `--wall-grain-blend`.
 - **Theme switching:** Light tokens are the `:root` defaults; dark tokens apply under `@media (prefers-color-scheme: dark)` unless `<html data-theme="light">`. `<html data-theme="dark">` forces dark. The `/demo` theme toggle sets/removes this attribute client-side (it is not persisted and survives client-side navigation until reload).
@@ -173,7 +175,11 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
   - iOS: `motion.permission` is `"prompt"` only when `DeviceOrientationEvent.requestPermission` exists **and** the device is an iPhone/iPad (`isAppleTouchDevice()`; iPadOS reports a Mac UA with touch points). Chromium (desktop and Android) also exposes `requestPermission` but resolves it silently as `"granted"`, so a button there would do nothing. The card then shows an "Enable motion" button on the back that calls `requestOrientationPermission()` synchronously in the click handler. Any valid reading flips the state to `"granted"`.
 
 ### 4.5 Work Page (`/work`)
-- Data lives in three arrays in `src/routes/work/+page.svelte` (`paintings`, `prints`, `films`); catalog numbers ("Fig. 01"…) are continuous across them. To add a piece: put the file in `src/lib/assets/work/`, import it (`?enhanced` for images, plain import for videos/posters), add an entry and its `work.*_alt` / `*_label` message in **both** locales.
+- Data lives in three arrays in `src/routes/work/+page.svelte` (`paintings`, `prints`, `films`). There are no catalog numbers on `/work`; only titled pieces get a placard (italic title, no rule). To add a piece: put the file in `src/lib/assets/work/`, import it (`?enhanced` for images, plain import for videos/posters), add an entry and its `work.*_alt` / `*_label` message in **both** locales.
+- **Picture frames:** every piece uses the `pictureFrame` variant of `GalleryImage` / `GalleryVideo` (default off, so `/demo` is unaffected). In `GalleryFigure` the figure becomes an inline-size container; the moulding is a real `border` (`clamp(4px, 1.6cqi, 9px)`, four shades meeting in mitred corners, lit from above), the mat is padding (`--frame-mat`, default `clamp(14px, 7cqi, 40px)`, bottom ×1.15) and the media sits in a `.frame-window`. Shadows are only depth garnish, so under forced colors the frame collapses to a 1px `CanvasText` double rule. No hover effects (frames are not interactive).
+  - `--frame-ratio` (set per group with `frameRatio()`) gives every mat window in a group the narrowest piece's aspect ratio, so frames in a row are the same size and wider pieces get a little more mat above/below. It is skipped when a group's ratios differ by more than 10% and never set on films.
+  - Prints get wider mats (`--frame-mat: clamp(16px, 9.5cqi, 44px)`) and closer spacing; films use `--frame-mat: 0px` (moulding only, near-black letterbox).
+  - Layout: one column (max 26rem) on phones, paintings in pairs and prints in pairs with the third centred from 640px, prints 3-up from 1000px (flex rows, centred). Keep `sizes` in sync: the artwork is ≈ 83% of its column.
 - Media prep (keep doing this for new files): convert HEIC/PNG to JPEG, strip metadata but keep the ICC profile (`exiftool -all= --icc_profile:all` — iPhone photos carry GPS), re-encode videos without audio and with `+faststart` (`ffmpeg -an -c:v libx264 -crf 24 -preset slow -pix_fmt yuv420p -movflags +faststart`) and extract a poster frame.
 
 ### 4.6 Development Server Notes

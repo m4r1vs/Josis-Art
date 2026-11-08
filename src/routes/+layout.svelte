@@ -60,6 +60,14 @@
     );
     --wall-grain-opacity-light: 0.04;
     --wall-grain-blend-light: multiply;
+    /* Picture frame (GalleryFigure `pictureFrame`): moulding lit from above, mat, wall shadow */
+    --frame-hi-light: #45413b;
+    --frame-mid-light: #2c2a26;
+    --frame-lo-light: #191816;
+    --mat-color-light: #fdfcf9;
+    --mat-core-light: #e4dfd4;
+    --frame-shadow-light:
+      0 1px 1px rgba(40, 32, 24, 0.14), 0 14px 26px -14px rgba(40, 32, 24, 0.45);
 
     /* Dark Mode — Archival Charcoal */
     --bg-color-dark: #111110;
@@ -75,6 +83,12 @@
     );
     --wall-grain-opacity-dark: 0.035;
     --wall-grain-blend-dark: screen;
+    --frame-hi-dark: #57534c;
+    --frame-mid-dark: #3d3a35;
+    --frame-lo-dark: #282622;
+    --mat-color-dark: #262522;
+    --mat-core-dark: #4a4741;
+    --frame-shadow-dark: 0 1px 1px rgba(0, 0, 0, 0.55), 0 16px 30px -12px rgba(0, 0, 0, 0.9);
 
     /* Active Tokens (Default Light + Fallback) */
     --bg-color: var(--bg-color-light);
@@ -86,6 +100,12 @@
     --wall-vignette: var(--wall-vignette-light);
     --wall-grain-opacity: var(--wall-grain-opacity-light);
     --wall-grain-blend: var(--wall-grain-blend-light);
+    --frame-hi: var(--frame-hi-light);
+    --frame-mid: var(--frame-mid-light);
+    --frame-lo: var(--frame-lo-light);
+    --mat-color: var(--mat-color-light);
+    --mat-core: var(--mat-core-light);
+    --frame-shadow: var(--frame-shadow-light);
 
     /* Subtle Fine Plaster / Cotton Rag SVG Texture */
     --wall-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
@@ -117,6 +137,12 @@
       --wall-vignette: var(--wall-vignette-dark);
       --wall-grain-opacity: var(--wall-grain-opacity-dark);
       --wall-grain-blend: var(--wall-grain-blend-dark);
+      --frame-hi: var(--frame-hi-dark);
+      --frame-mid: var(--frame-mid-dark);
+      --frame-lo: var(--frame-lo-dark);
+      --mat-color: var(--mat-color-dark);
+      --mat-core: var(--mat-core-dark);
+      --frame-shadow: var(--frame-shadow-dark);
     }
   }
 
@@ -137,6 +163,12 @@
     --wall-vignette: var(--wall-vignette-dark);
     --wall-grain-opacity: var(--wall-grain-opacity-dark);
     --wall-grain-blend: var(--wall-grain-blend-dark);
+    --frame-hi: var(--frame-hi-dark);
+    --frame-mid: var(--frame-mid-dark);
+    --frame-lo: var(--frame-lo-dark);
+    --mat-color: var(--mat-color-dark);
+    --mat-core: var(--mat-core-dark);
+    --frame-shadow: var(--frame-shadow-dark);
   }
 
   :global(*),
