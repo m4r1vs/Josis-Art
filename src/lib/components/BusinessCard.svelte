@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { tick } from "svelte";
   import cardImage from "$lib/assets/card/card-image.png?enhanced";
-  import { flipHint } from "$lib/flip-hint";
+  import { cardIntro, introPending } from "$lib/card-intro";
   import { m } from "$lib/paraglide/messages.js";
   import { localizeHref } from "$lib/paraglide/runtime";
   import { swipe } from "$lib/swipe";
@@ -81,17 +81,18 @@
     if (direction !== 0) flip(direction);
   }
 
-  // Read untracked: the attachment must not re-run whenever the card turns
-  const getTurns = () => untrack(() => turns);
+  // Fly-in intro, once per page load (SSR always renders it, so it starts with the first paint)
+  const intro = introPending();
 </script>
 
 <div
   class="card-stage"
+  class:intro
   class:is-dragging={dragging}
   style:--flip-angle="{turns * 180 + dragAngle}deg"
   {@attach tilt()}
   {@attach swipe({ onDrag, onRelease })}
-  {@attach flipHint({ getTurns })}
+  {@attach cardIntro()}
 >
   <div class="card-shadow" aria-hidden="true"></div>
 
@@ -181,7 +182,7 @@
 </div>
 
 <style>
-  /* Typed, so they can be transitioned / animated (flip, swipe-follow and intro hint) */
+  /* Typed, so they can be transitioned / animated (flip, swipe-follow and intro) */
   @property --flip-angle {
     syntax: "<angle>";
     inherits: true;
@@ -220,6 +221,66 @@
     /* One-finger pans drive the touch tilt and swipe; pinch-zoom must keep working */
     touch-action: pinch-zoom;
     transition: --flip-angle 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  /* Intro (once per page load, see card-intro.ts): the card flies in from the top artwork side
+     up (`translate` / `rotate` only, so nothing touches the 3D layers' transforms), turns to peek
+     at the contact side via --hint-angle and turns back. Fills backwards only, so the stage
+     always ends at rest, with or without JavaScript */
+  @media (prefers-reduced-motion: no-preference) {
+    .card-stage.intro {
+      animation:
+        card-drop 0.95s cubic-bezier(0.16, 0.8, 0.24, 1) 0.15s backwards,
+        card-peek 2.6s 1s;
+    }
+
+    .card-stage.intro .card-shadow {
+      animation: card-shadow-drop 0.95s cubic-bezier(0.5, 0, 0.75, 0.6) 0.15s backwards;
+    }
+  }
+
+  @keyframes card-drop {
+    from {
+      translate: 0 calc(-100vh - 100%);
+      rotate: -7deg;
+    }
+
+    to {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+  }
+
+  /* 0.8 s turn, 1 s on the contact side, 0.8 s back */
+  @keyframes card-peek {
+    0% {
+      --hint-angle: 0deg;
+      animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+    }
+
+    31% {
+      --hint-angle: 180deg;
+    }
+
+    69% {
+      --hint-angle: 180deg;
+      animation-timing-function: cubic-bezier(0.55, 0, 0.25, 1);
+    }
+
+    100% {
+      --hint-angle: 0deg;
+    }
+  }
+
+  /* The shadow gathers as the card lands */
+  @keyframes card-shadow-drop {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
   }
 
   /* Follow the finger closely while swiping, but ease if a swipe starts mid-flip */
