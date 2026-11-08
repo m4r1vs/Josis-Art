@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { m } from "$lib/paraglide/messages.js";
+
   let { children } = $props();
 </script>
 
 <svelte:head>
-  <title>Josis Art</title>
+  <title>{m["site.name"]()}</title>
 </svelte:head>
 
 {@render children()}
@@ -158,7 +160,9 @@
     font-family: var(--font-family);
     font-weight: 400;
     line-height: 1.6;
+    /* 100vh is the toolbar-collapsed viewport on iOS, which makes every page scroll slightly */
     min-height: 100vh;
+    min-height: 100svh;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     transition:

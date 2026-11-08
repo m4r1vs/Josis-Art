@@ -7,6 +7,8 @@
     secondary?: boolean;
     /** Button label / content */
     children: Snippet;
+    /** Bindable reference to the rendered `<button>` / `<a>` element (e.g. for focus management) */
+    ref?: HTMLButtonElement | HTMLAnchorElement;
   };
 
   type ButtonElementProps = BaseProps &
@@ -30,6 +32,7 @@
     disabled = false,
     class: className,
     children,
+    ref = $bindable(),
     ...rest
   }: Props = $props();
 
@@ -43,6 +46,7 @@
 {#if href !== undefined}
   <!-- A disabled link drops its href so it cannot be activated by keyboard or assistive tech -->
   <a
+    bind:this={ref}
     href={disabled ? undefined : href}
     role={disabled ? "link" : undefined}
     class={["gallery-button", className]}
@@ -71,6 +75,7 @@
   </a>
 {:else}
   <button
+    bind:this={ref}
     {type}
     {disabled}
     class={["gallery-button", className]}

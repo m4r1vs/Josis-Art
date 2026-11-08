@@ -1,87 +1,86 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { m } from "$lib/paraglide/messages.js";
-  import { Button, LanguageSwitcher } from "$lib/components";
+  import { baseLocale, getLocale, locales, localizeUrl, type Locale } from "$lib/paraglide/runtime";
+  import { LanguageSwitcher } from "$lib/components";
+  import BusinessCard from "$lib/components/BusinessCard.svelte";
+
+  const ogLocales: Record<Locale, string> = {
+    en: "en_US",
+    de: "de_DE"
+  };
+
+  const locale = getLocale();
+  const name = m["site.name"]();
+  const description = m["card.meta_description"]({ name });
+
+  const origin = $derived(page.data.origin ?? page.url.origin);
+  // localizeUrl yields "/de/", which SvelteKit (trailingSlash: "never") redirects to "/de"
+  const urlFor = (target: Locale) => {
+    const url = localizeUrl(new URL("/", origin), { locale: target });
+    if (url.pathname !== "/") url.pathname = url.pathname.replace(/\/+$/, "");
+    return url.href;
+  };
+  const canonical = $derived(urlFor(locale));
 </script>
 
-<div class="wip-viewport">
-  <main class="wip-container">
-    <span class="badge">Josi's Art</span>
-    <h1>{m["wip.title"]()}</h1>
-    <p>{m["wip.description"]()}</p>
+<svelte:head>
+  <title>{name}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {#each locales as alternate (alternate)}
+    <link rel="alternate" hreflang={alternate} href={urlFor(alternate)} />
+  {/each}
+  <link rel="alternate" hreflang="x-default" href={urlFor(baseLocale)} />
 
-    <div class="actions">
-      <Button
-        href="https://www.instagram.com/josis.atelier/"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Instagram
-      </Button>
-    </div>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={name} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:site_name" content={name} />
+  <meta property="og:locale" content={ogLocales[locale]} />
+  {#each locales.filter((other) => other !== locale) as alternate (alternate)}
+    <meta property="og:locale:alternate" content={ogLocales[alternate]} />
+  {/each}
+</svelte:head>
+
+<div class="landing">
+  <main>
+    <BusinessCard />
   </main>
 
-  <footer class="wip-footer">
+  <footer>
     <LanguageSwitcher />
   </footer>
 </div>
 
 <style>
-  .wip-viewport {
-    min-height: 100vh;
+  .landing {
+    /* Block padding ×2 + gap + footer line; keeps the card within one screen */
+    --card-reserved: 6.5rem;
+
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2rem;
-    padding: 2rem;
+    gap: var(--space-md);
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: var(--space-md) clamp(1rem, 4vw, 2rem);
+    /* Tilted card edges must never cause sideways scrolling */
+    overflow-x: clip;
   }
 
-  .wip-container {
-    /* Auto margins keep the card centered while the footer sits at the bottom */
-    margin-block: auto;
-    text-align: center;
-    padding: clamp(2rem, 5vw, 3.5rem);
-    max-width: 560px;
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     width: 100%;
-    border: 1px solid var(--border-color);
   }
 
-  .badge {
-    display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: var(--accent-color);
-    margin-bottom: 1.5rem;
-  }
-
-  h1 {
-    font-family: var(--font-serif);
-    font-size: clamp(2.25rem, 5vw, 3.25rem);
-    font-weight: 400;
-    letter-spacing: -0.01em;
-    margin-bottom: 1rem;
-    line-height: 1.12;
-  }
-
-  p {
-    font-size: 1.125rem;
-    color: var(--muted-color);
-    line-height: 1.6;
-  }
-
-  .wip-footer {
+  footer {
     display: flex;
     justify-content: center;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 0.75rem;
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border-color);
   }
 </style>

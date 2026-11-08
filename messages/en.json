@@ -1,7 +1,19 @@
 {
-  "wip": {
-    "title": "Work in Progress",
-    "description": "Website is under construction. Check back soon!"
+  "site": {
+    "name": "Josepha Katharina Espírito Santo",
+    "email": "j.espirito@gmx.de",
+    "instagram_handle": "josis.atelier"
+  },
+  "card": {
+    "meta_description": "Fine art by {name}. Get in touch by email or on Instagram.",
+    "discipline": "Fine Art",
+    "email_label": "Email",
+    "instagram_label": "Instagram",
+    "show_back": "Contact",
+    "show_back_label": "Contact: turn card over",
+    "show_front": "Turn over",
+    "show_front_label": "Turn over to the front",
+    "enable_motion": "Enable motion"
   },
   "demo": {
     "meta_title": "Design System & Components — Josis Art",
