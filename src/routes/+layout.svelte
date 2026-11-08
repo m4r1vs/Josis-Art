@@ -69,6 +69,8 @@
     --frame-lo-light: #191816;
     --frame-shadow-light:
       0 1px 1px rgba(40, 32, 24, 0.14), 0 14px 26px -14px rgba(40, 32, 24, 0.45);
+    /* Colour of the shadow a turnable frame casts on the wall (TurnableFrame `.turn-shadow`) */
+    --frame-cast-light: rgba(40, 32, 24, 0.4);
 
     /* Dark Mode — Archival Charcoal */
     --bg-color-dark: #111110;
@@ -91,6 +93,7 @@
     --frame-mid-dark: #3d3a35;
     --frame-lo-dark: #282622;
     --frame-shadow-dark: 0 1px 1px rgba(0, 0, 0, 0.55), 0 16px 30px -12px rgba(0, 0, 0, 0.9);
+    --frame-cast-dark: rgba(0, 0, 0, 0.75);
 
     /* Active Tokens (Default Light + Fallback) */
     --bg-color: var(--bg-color-light);
@@ -110,6 +113,7 @@
     --mat-color: #fdfcf9;
     --mat-core: #e4dfd4;
     --frame-shadow: var(--frame-shadow-light);
+    --frame-cast: var(--frame-cast-light);
 
     /* Typography */
     --font-serif: "Reforma1969", Georgia, "Times New Roman", Times, serif;
@@ -143,6 +147,7 @@
       --frame-mid: var(--frame-mid-dark);
       --frame-lo: var(--frame-lo-dark);
       --frame-shadow: var(--frame-shadow-dark);
+      --frame-cast: var(--frame-cast-dark);
     }
   }
 
@@ -168,6 +173,7 @@
     --frame-mid: var(--frame-mid-dark);
     --frame-lo: var(--frame-lo-dark);
     --frame-shadow: var(--frame-shadow-dark);
+    --frame-cast: var(--frame-cast-dark);
   }
 
   :global(*),
@@ -201,16 +207,18 @@
       color 0.2s ease;
   }
 
-  /* Painted drywall texture strictly behind page content (the landing page zooms it) */
+  /* Painted drywall texture strictly behind page content. It scrolls with the page, so framed
+     pictures stay nailed to their spot on the wall (the landing page swaps in its own, zooming
+     layer). 420px tile: the scale the wall was approved at */
   :global(body::before) {
     content: "";
-    position: fixed;
+    position: absolute;
     inset: 0;
     z-index: -1;
     pointer-events: none;
     background-image: var(--wall-texture);
     background-repeat: repeat;
-    background-size: 300px 300px;
+    background-size: 420px 420px;
     opacity: var(--wall-grain-opacity);
     mix-blend-mode: var(--wall-grain-blend);
   }

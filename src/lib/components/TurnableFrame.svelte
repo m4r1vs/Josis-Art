@@ -71,6 +71,9 @@
   style:--turn-angle="{turns * 180 + dragAngle}deg"
   {@attach swipe({ onDrag, onRelease })}
 >
+  <!-- The shadow the frame casts on the wall: outside the turning part, so it stays on the wall -->
+  <span class="turn-shadow" aria-hidden="true"></span>
+
   <div class="turn-inner" bind:this={inner}>
     <div class="turn-face front" class:is-hidden={flipped} inert={flipped}>
       {@render children()}
@@ -136,6 +139,19 @@
 </div>
 
 <style>
+  /* Typed, so they can be transitioned and fed to sin() / cos() for the lift and the shadow */
+  @property --turn-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 0deg;
+  }
+
+  @property --hover-angle {
+    syntax: "<angle>";
+    inherits: true;
+    initial-value: 0deg;
+  }
+
   .turn-stage {
     /* Fixed wood colours: the back of a frame looks the same in dark mode, only dimmer */
     --wood: #c9a477;
@@ -149,10 +165,40 @@
     --edge-back: var(--wood-shade);
     /* A frame is a few centimetres deep */
     --frame-depth: clamp(6px, 3cqi, 16px);
+    /* Turning, the frame comes off the wall: 0 at rest (and flat against it), 1 edge-on */
+    --angle: calc(var(--turn-angle) + var(--hover-angle));
+    --lift: max(sin(var(--angle)), -1 * sin(var(--angle)));
+    --facing: max(cos(var(--angle)), -1 * cos(var(--angle)));
+    --lift-height: clamp(8px, 3cqi, 24px);
+    /* The sides don't carry the wall shadow (it would turn with them, see .turn-shadow); only a
+       hairline contact shadow along the moulding */
+    --frame-shadow: 0 1px 1px color-mix(in srgb, var(--frame-cast) 35%, transparent);
 
+    position: relative;
     perspective: 1600px;
     /* Horizontal one-finger pans turn the frame, vertical ones scroll the page */
     touch-action: pan-y pinch-zoom;
+    transition:
+      --turn-angle 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+      --hover-angle 0.35s ease;
+  }
+
+  .turn-stage.is-dragging {
+    transition-duration: 80ms, 0.35s;
+  }
+
+  /* A filled, blurred rectangle (an outer box-shadow would leave a hole where the frame no
+     longer covers it mid-turn). At rest it hangs just below the frame; lifted, it drops further,
+     softens, spreads and fades a little, and it narrows with the frame as that turns edge-on */
+  .turn-shadow {
+    position: absolute;
+    inset: 0 14px;
+    pointer-events: none;
+    background: var(--frame-cast);
+    filter: blur(calc(13px + var(--lift) * 12px));
+    opacity: calc(1 - var(--lift) * 0.25);
+    translate: 0 calc(2px + var(--lift) * 16px);
+    scale: calc(max(var(--facing), 0.06) * (1 + var(--lift) * 0.06)) calc(1 + var(--lift) * 0.04);
   }
 
   @media (prefers-color-scheme: dark) {
@@ -175,19 +221,14 @@
   .turn-inner {
     position: relative;
     display: grid;
-    transform: rotateY(var(--turn-angle));
+    transform: translateZ(calc(var(--lift) * var(--lift-height))) rotateY(var(--angle));
     transform-style: preserve-3d;
-    transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
-  .is-dragging .turn-inner {
-    transition-duration: 80ms;
-  }
-
-  /* A slight turn on hover hints that the frame can be turned over */
+  /* A slight turn on hover hints that the frame can be turned over (and lifts it a touch) */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .turn-stage:not(.is-dragging):hover .turn-inner {
-      transform: rotateY(calc(var(--turn-angle) + 7deg));
+    .turn-stage:not(.is-dragging):hover {
+      --hover-angle: 7deg;
     }
   }
 
@@ -438,9 +479,12 @@
 
   /* No rotation: the sides crossfade */
   @media (prefers-reduced-motion: reduce) {
+    .turn-stage {
+      transition: none;
+    }
+
     .turn-inner {
       transform: none;
-      transition: none;
     }
 
     .turn-face,
@@ -467,7 +511,8 @@
   @media (forced-colors: active) {
     .edge,
     .hanger,
-    .tv-housing {
+    .tv-housing,
+    .turn-shadow {
       display: none;
     }
 

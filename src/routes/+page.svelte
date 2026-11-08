@@ -222,6 +222,36 @@
     /* Tilted / thrown card edges must never cause sideways scrolling (clip, unlike hidden,
        does not create a scroll container, so the sticky hero keeps working) */
     overflow-x: clip;
+    position: relative;
+  }
+
+  /* The landing page's own wall (instead of the layout's `body::before`): it scrolls with the
+     page, so every frame stays nailed to its spot, and it can reach past the page edges (clipped
+     sideways by `.landing`; overflow above the page is never scrollable), which the zoom below
+     needs while it is scaled down. Same texture tokens as the layout's layer */
+  :global(body:has(.landing)::before) {
+    display: none;
+  }
+
+  .landing::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -100vh;
+    top: -100svh;
+    right: -25%;
+    bottom: 0;
+    left: -25%;
+    pointer-events: none;
+    background-image: var(--wall-texture);
+    background-repeat: repeat;
+    background-size: 420px 420px;
+    opacity: var(--wall-grain-opacity);
+    mix-blend-mode: var(--wall-grain-blend);
+    /* The first painting's centre (its view spans 100–200svh of the page, plus the 100svh this
+       layer reaches above it), so wall and painting zoom about the same point */
+    transform-origin: 50% 250vh;
+    transform-origin: 50% 250svh;
   }
 
   /* Hero, static layout (reduced motion): the card fills the first screen, the framed first
@@ -268,8 +298,9 @@
 
   /* Scrubbed layout: the card's view sticks for one screen of scrolling, during which the card
      is thrown up and off (the inverse of its fly-in) and shrinks away into the room, while the
-     frame's view scrolls up beneath it like the rest of the page and the wall zooms in. At the
-     end of that screen the frame is centred (where `/#work` lands), then everything scrolls on */
+     frame's view scrolls up beneath it like the rest of the page and we walk up to the wall (wall
+     and first painting zoom in together). At the end of that screen the frame is centred (where
+     `/#work` lands) at natural scale, then everything scrolls on */
   @media (prefers-reduced-motion: no-preference) {
     .hero-view {
       position: sticky;
@@ -299,24 +330,28 @@
         hero-card-recede linear both;
     }
 
-    :global(body:has(.landing)::before) {
-      animation: hero-wall-zoom linear both;
-    }
-
-    /* The `animation` shorthand resets the timeline and range, so they come after it */
+    /* The `animation` shorthand resets the timeline and range, so they come after it. The
+       approach zoom only exists here: its start (71%) is not a resting state, so a paused
+       fallback would leave wall and painting small until a script scrubs them */
     @supports (animation-timeline: scroll()) {
+      .landing::before,
+      .hero-frame {
+        animation: hero-approach linear both;
+      }
+
       .card-throw,
-      :global(body:has(.landing)::before) {
+      .landing::before,
+      .hero-frame {
         animation-timeline: scroll(root);
         animation-range: 0 100svh;
       }
     }
 
-    /* Elsewhere scroll-throw.ts scrubs the paused animations (1s = the whole screen of
-       scrolling); without JavaScript they stay at rest and the frame still scrolls into view */
+    /* Elsewhere scroll-throw.ts scrubs the paused throw (1s = the whole screen of scrolling);
+       without JavaScript the card stays at rest and the frame still scrolls into view. There is
+       no zoom: the wall scrolls with the page at natural scale */
     @supports not (animation-timeline: scroll()) {
-      .card-throw,
-      :global(body:has(.landing)::before) {
+      .card-throw {
         animation-duration: 1s;
         animation-play-state: paused;
       }
@@ -355,16 +390,17 @@
     }
   }
 
-  /* The wall texture zooms in meanwhile, as if stepping up to the painting (only ever up, so the
-     fixed layer never shows its edges); it stays zoomed for the rest of the page */
-  @keyframes -global-hero-wall-zoom {
+  /* Meanwhile we walk up to the wall: the wall and the rising first painting grow together about
+     the painting's centre (each point of the frame stays on its spot of the wall), ending at
+     natural scale, where the rest of the page hangs */
+  @keyframes -global-hero-approach {
     from {
-      scale: 1;
+      scale: calc(1 / 1.4);
       animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
     }
 
     to {
-      scale: 1.4;
+      scale: 1;
     }
   }
 
