@@ -47,7 +47,7 @@
     "lint": "prettier --check . && eslint .",
     "update": "bun update",
     "upgrade": "bun x npm-check-updates -u && bun install",
-    "postinstall": "bun2nix -o bun.nix"
+    "postinstall": "if command -v bun2nix >/dev/null 2>&1; then bun2nix -o bun.nix; fi"
   },
   "type": "module",
   "dependencies": {

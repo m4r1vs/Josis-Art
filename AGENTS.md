@@ -174,12 +174,13 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
 | `bun run check` | `prettier --check . && eslint . && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` | Full quality gate (formatting, linting, types) — also run by `lefthook` on `pre-commit` |
 | `bun run format` | `prettier --write .` | Format codebase with Prettier |
 | `bun run lint` | `prettier --check . && eslint .` | Check formatting and ESLint rules |
-| `postinstall` | `bun2nix -o bun.nix` | Automatically regenerates `bun.nix` whenever dependencies are installed/updated |
+| `postinstall` | `if command -v bun2nix …; then bun2nix -o bun.nix; fi` | Regenerates `bun.nix` whenever dependencies are installed/updated; skipped when `bun2nix` is not installed (see 5.2) |
 
 ### 5.2 DigitalOcean App Platform Deployment (Production)
 - **Live Domain:** `https://josis.art`
 - **Source:** Pulls latest `HEAD` from Git.
 - **Build Command:** Runs `build-bin` (`vite build && bun build --compile --outfile=server-bin --target=bun ./build/index.js`), which generates both the `./build` directory (including `./build/index.js` and precompressed static/client assets) and `./server-bin`.
+- **Buildpack pitfall:** after the build, the DO Bun buildpack prunes devDependencies (a production install), which still runs the root `postinstall`. Because `bun2nix` is a devDependency, the `postinstall` must stay guarded (`command -v bun2nix`), otherwise the prune exits 127 and the deploy fails with no visible error output.
 - **Run Command:** `bun run ./build/index.js`
   - Starts the `svelte-adapter-bun` HTTP server directly from `./build/index.js`, serving both SSR routes and static/client assets from `./build/client` and `./build/prerendered`.
 - **Environment Variables Recognized by the Server (`svelte-adapter-bun` & SvelteKit):**
@@ -191,4 +192,4 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
 ### 5.3 Nix Flake (`flake.nix`)
 - Originally scaffolded from `marius.niveri.dev` (`homepage-server`).
 - Provides a reproducible `devShell` with `bun`, `lefthook`, and `ORIGIN = "http://localhost:5173"`.
-- Note: Because `package.json` has `"postinstall": "bun2nix -o bun.nix"`, running `bun install` outside the Nix shell requires `bun2nix` to be available in `PATH` (or running inside `nix develop` / `direnv`).
+- Note: `bun2nix` is a devDependency, so a normal `bun install` provides it to the `postinstall` script; the `command -v` guard only skips regeneration when devDependencies are absent.
