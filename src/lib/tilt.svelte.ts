@@ -73,6 +73,12 @@ const wrap180 = (angle: number) => ((((angle + 180) % 360) + 360) % 360) - 180;
 const gimbalWeight = (angle: number) =>
   clamp((GIMBAL_END - Math.abs(angle)) / (GIMBAL_END - GIMBAL_START), 0, 1);
 
+/** iPhone / iPad (iPadOS reports a Mac user agent, but has touch points) */
+function isAppleTouchDevice(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+}
+
 function screenAngle(): number {
   const angle =
     screen.orientation?.angle ??
@@ -197,10 +203,53 @@ export function tilt(): Attachment<HTMLElement> {
 
     // --- Device orientation ---------------------------------------------------------------------
 
+    // Sensor sources, best first. Phones without a gyroscope send `deviceorientation` events
+    // with null values; they may still have `deviceorientationabsolute` (accelerometer +
+    // magnetometer), and every phone has an accelerometer, whose gravity vector gives the tilt
+    const SOURCE_RANK = { orientation: 3, absolute: 2, gravity: 1 } as const;
+    let sourceRank = 0;
+
     function onOrientation(event: DeviceOrientationEvent) {
       // Desktop Chrome fires a single event with null values when there is no sensor
       if (event.beta === null || event.gamma === null) return;
-      const { beta, gamma } = event;
+      applyReading(SOURCE_RANK.orientation, event.beta, event.gamma, event.timeStamp);
+    }
+
+    function onAbsoluteOrientation(event: DeviceOrientationEvent) {
+      if (event.beta === null || event.gamma === null) return;
+      applyReading(SOURCE_RANK.absolute, event.beta, event.gamma, event.timeStamp);
+    }
+
+    // Low-pass filtered gravity (accelerometer readings include hand jitter)
+    let gravity: { x: number; y: number; z: number } | undefined;
+
+    function onMotion(event: DeviceMotionEvent) {
+      if (sourceRank > SOURCE_RANK.gravity) return;
+      const g = event.accelerationIncludingGravity;
+      if (!g || g.x === null || g.y === null || g.z === null) return;
+      gravity = gravity
+        ? {
+            x: gravity.x + 0.25 * (g.x - gravity.x),
+            y: gravity.y + 0.25 * (g.y - gravity.y),
+            z: gravity.z + 0.25 * (g.z - gravity.z)
+          }
+        : { x: g.x, y: g.y, z: g.z };
+      if (Math.hypot(gravity.x, gravity.y, gravity.z) < 1) return; // free fall / bogus data
+      // Same conventions as deviceorientation: flat = 0/0, upright = beta 90, right edge down = +gamma
+      const toDeg = 180 / Math.PI;
+      const beta = Math.atan2(gravity.y, gravity.z) * toDeg;
+      const gamma = Math.atan2(-gravity.x, Math.hypot(gravity.y, gravity.z)) * toDeg;
+      applyReading(SOURCE_RANK.gravity, beta, gamma, event.timeStamp);
+    }
+
+    function applyReading(rank: number, beta: number, gamma: number, timeStamp: number) {
+      // A better source takes over for good; switching re-centres on its first reading
+      if (rank < sourceRank) return;
+      if (rank > sourceRank) {
+        sourceRank = rank;
+        neutral = undefined;
+        lastReadingTime = 0;
+      }
 
       hasReading = true;
       if (motion.permission === "prompt") motion.permission = "granted";
@@ -209,8 +258,8 @@ export function tilt(): Attachment<HTMLElement> {
         touchId = undefined;
       }
 
-      const dt = lastReadingTime ? clamp((event.timeStamp - lastReadingTime) / 1000, 0, 0.1) : 0;
-      lastReadingTime = event.timeStamp;
+      const dt = lastReadingTime ? clamp((timeStamp - lastReadingTime) / 1000, 0, 0.1) : 0;
+      lastReadingTime = timeStamp;
 
       if (!neutral) {
         neutral = { beta, gamma };
@@ -262,11 +311,11 @@ export function tilt(): Attachment<HTMLElement> {
       if (active) return;
       active = true;
 
-      // Desktop Chrome also exposes `requestPermission`, so only offer it where a motion sensor
-      // is likely (phones/tablets); Android delivers readings anyway and flips this to "granted"
+      // Only iOS/iPadOS shows a permission dialog. Chromium also exposes `requestPermission`,
+      // but resolves it silently as "granted", so a button there would do nothing visible
       if (
         typeof orientationEventStatic()?.requestPermission === "function" &&
-        window.matchMedia("(any-pointer: coarse)").matches &&
+        isAppleTouchDevice() &&
         !hasReading &&
         motion.permission === "not-required"
       ) {
@@ -275,6 +324,8 @@ export function tilt(): Attachment<HTMLElement> {
 
       // Listening before permission is granted is fine: readings start flowing once it is
       window.addEventListener("deviceorientation", onOrientation);
+      window.addEventListener("deviceorientationabsolute", onAbsoluteOrientation);
+      window.addEventListener("devicemotion", onMotion);
       window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onPointerExit);
       window.addEventListener("blur", onBlur);
@@ -294,6 +345,8 @@ export function tilt(): Attachment<HTMLElement> {
       if (motion.permission === "prompt") motion.permission = "not-required";
 
       window.removeEventListener("deviceorientation", onOrientation);
+      window.removeEventListener("deviceorientationabsolute", onAbsoluteOrientation);
+      window.removeEventListener("devicemotion", onMotion);
       window.removeEventListener("pointermove", onWindowPointerMove);
       document.documentElement.removeEventListener("pointerleave", onPointerExit);
       window.removeEventListener("blur", onBlur);
@@ -309,6 +362,8 @@ export function tilt(): Attachment<HTMLElement> {
       orientationActive = false;
       neutral = undefined;
       lastReadingTime = 0;
+      sourceRank = 0;
+      gravity = undefined;
       touchId = undefined;
       current.x = current.y = target.x = target.y = 0;
       write();

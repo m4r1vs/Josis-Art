@@ -10,6 +10,7 @@
   const name = m["site.name"]();
   const email = m["site.email"]();
   const instagramHandle = m["site.instagram_handle"]();
+  const paypalHandle = m["site.paypal_handle"]();
 
   // Accumulating half-turns: a swipe always turns the card the way the finger moves.
   // The visible face is the parity (turns may be negative after left swipes)
@@ -130,6 +131,17 @@
                 target="_blank"
                 rel="noopener noreferrer"
                 >@{instagramHandle}<span aria-hidden="true">&nbsp;↗</span></a
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>{m["card.paypal_label"]()}</dt>
+            <dd>
+              <a
+                href="https://www.paypal.me/{paypalHandle}"
+                target="_blank"
+                rel="noopener noreferrer"
+                >paypal.me/<wbr />{paypalHandle}<span aria-hidden="true">&nbsp;↗</span></a
               >
             </dd>
           </div>

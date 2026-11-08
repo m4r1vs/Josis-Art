@@ -129,11 +129,17 @@ export function swipe({
       if (gesture && event.pointerId === gesture.id) cancel();
     }
 
+    function onLostPointerCapture(event: PointerEvent) {
+      // Taking capture makes the touched element (e.g. the flip button) lose its implicit touch
+      // capture; that event bubbles up here and must not cancel the swipe that just started
+      if (event.target === node) onPointerCancel(event);
+    }
+
     node.addEventListener("pointerdown", onPointerDown);
     node.addEventListener("pointermove", onPointerMove);
     node.addEventListener("pointerup", onPointerUp);
     node.addEventListener("pointercancel", onPointerCancel);
-    node.addEventListener("lostpointercapture", onPointerCancel);
+    node.addEventListener("lostpointercapture", onLostPointerCapture);
     window.addEventListener("blur", cancel);
 
     return () => {
@@ -141,7 +147,7 @@ export function swipe({
       node.removeEventListener("pointermove", onPointerMove);
       node.removeEventListener("pointerup", onPointerUp);
       node.removeEventListener("pointercancel", onPointerCancel);
-      node.removeEventListener("lostpointercapture", onPointerCancel);
+      node.removeEventListener("lostpointercapture", onLostPointerCapture);
       window.removeEventListener("blur", cancel);
     };
   };

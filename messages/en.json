@@ -2,13 +2,15 @@
   "site": {
     "name": "Josepha Katharina Espírito Santo",
     "email": "j.espirito@gmx.de",
-    "instagram_handle": "josis.atelier"
+    "instagram_handle": "josis.atelier",
+    "paypal_handle": "josephaesanto"
   },
   "card": {
     "meta_description": "Contact {name} by email or on Instagram.",
     "artwork_alt": "Painting: two white bottles in front of a pink wall on an orange ground",
     "email_label": "Email",
     "instagram_label": "Instagram",
+    "paypal_label": "PayPal",
     "show_back_label": "Show contact details",
     "show_front_label": "Show front",
     "enable_motion": "Enable motion"
