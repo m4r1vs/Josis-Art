@@ -344,6 +344,26 @@
     outline-offset: 4px;
   }
 
+  /* Fallback when :has() is unavailable: white ring on a dark halo inside the clipped back face */
+  .turn-face.back > .flip-hit:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -8px;
+    box-shadow: inset 0 0 0 6px rgb(0 0 0 / 0.45);
+  }
+
+  /* Paint the back focus ring on .turn-face.back so overflow: clip does not clip it */
+  @supports selector(:has(*)) {
+    .turn-face.back > .flip-hit:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+
+    .turn-face.back:has(> .flip-hit:focus-visible) {
+      outline: 2px solid var(--accent-color);
+      outline-offset: 4px;
+    }
+  }
+
   .turn-face.back {
     display: grid;
     place-items: center;
@@ -765,8 +785,16 @@
       box-shadow: none;
     }
 
-    .flip-hit:focus-visible {
+    .flip-hit:focus-visible,
+    .turn-face.back > .flip-hit:focus-visible {
       outline-color: Highlight;
+      box-shadow: none;
+    }
+
+    @supports selector(:has(*)) {
+      .turn-face.back:has(> .flip-hit:focus-visible) {
+        outline-color: Highlight;
+      }
     }
   }
 </style>
