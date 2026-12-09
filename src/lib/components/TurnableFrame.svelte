@@ -319,7 +319,7 @@
   }
 
   /* WebKit doesn't hide composited descendants (images, video) of a back-facing side */
-  .turn-face :global(:is(.artwork-stage, picture, img, video)),
+  .turn-face :global(:is(.artwork-stage, picture, img, video, .artwork-placeholder)),
   .turn-face > * {
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;

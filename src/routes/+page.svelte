@@ -159,9 +159,9 @@
             alt={heroPainting.alt}
             backLabel={heroPainting.title ?? untitled}
             sizes={paintingSizes}
-            loading="eager"
             seed={0}
             pictureFrame
+            defer
           />
         </div>
       </div>
@@ -181,6 +181,7 @@
               sizes={paintingSizes}
               seed={paintingSeed(i)}
               pictureFrame
+              defer
             />
           {/each}
         </div>
@@ -195,6 +196,7 @@
               sizes={printSizes}
               seed={printSeed(i)}
               pictureFrame
+              defer
             />
           {/each}
         </div>
