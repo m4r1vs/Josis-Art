@@ -127,8 +127,15 @@
     --space-lg: 3rem;
     --space-xl: 5rem;
     --max-width-gallery: 1120px;
+    --min-target-size: 1.5rem;
 
     accent-color: var(--accent-color);
+  }
+
+  @media (pointer: coarse) {
+    :global(:root) {
+      --min-target-size: 2rem;
+    }
   }
 
   @media (prefers-color-scheme: dark) {
