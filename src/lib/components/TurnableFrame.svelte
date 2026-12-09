@@ -742,6 +742,10 @@
         visibility 0s linear 0.15s;
     }
 
+    .turn-shadow {
+      will-change: auto;
+    }
+
     .edge {
       display: none;
     }
