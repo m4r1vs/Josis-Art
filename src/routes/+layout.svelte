@@ -58,9 +58,9 @@
       rgba(255, 255, 255, 0.35) 0%,
       rgba(216, 211, 198, 0.22) 100%
     );
-    /* Painted drywall: a fine orange-peel relief (noise as a height map, lit from the top left),
-       mapped so flat paint is white and only the shading of the bumps darkens (multiply) */
-    --wall-texture-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='d' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.12' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-1.66'/%3E%3CfeFuncG type='linear' slope='3' intercept='-1.66'/%3E%3CfeFuncB type='linear' slope='3' intercept='-1.66'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23d%29'/%3E%3C/svg%3E");
+    /* Painted drywall: pre-baked orange-peel relief WebP tile, mapped so flat paint is white
+       and only the shading of the bumps darkens (multiply) */
+    --wall-texture-light: url("$lib/assets/textures/wall-light.webp");
     --wall-grain-opacity-light: 0.06;
     --wall-grain-blend-light: multiply;
     /* Picture frame (GalleryFigure `pictureFrame`): moulding lit from above, mat, wall shadow */
@@ -86,7 +86,7 @@
     );
     /* The same relief mapped the other way: flat paint is black, only the lit sides of the bumps
        lighten the charcoal (screen) */
-    --wall-texture-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='d' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.12' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-2.48'/%3E%3CfeFuncG type='linear' slope='3' intercept='-2.48'/%3E%3CfeFuncB type='linear' slope='3' intercept='-2.48'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23d%29'/%3E%3C/svg%3E");
+    --wall-texture-dark: url("$lib/assets/textures/wall-dark.webp");
     --wall-grain-opacity-dark: 0.06;
     --wall-grain-blend-dark: screen;
     --frame-hi-dark: #57534c;
