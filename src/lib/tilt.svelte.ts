@@ -137,11 +137,14 @@ interface AttachedEntry {
   node: HTMLElement;
   maxTilt: number;
   writeCss: boolean;
+  inViewport: boolean;
 }
 
 const attachedNodes = new SvelteMap<HTMLElement, AttachedEntry>();
 let globalActive = false;
 let globalReducedMotion: MediaQueryList | null = null;
+let globalObserver: IntersectionObserver | null = null;
+let globalLifecycleListening = false;
 
 const current = { x: 0, y: 0 };
 const target = { x: 0, y: 0 };
@@ -193,7 +196,7 @@ function step(time: number) {
 function setTarget(x: number, y: number) {
   target.x = clamp(x);
   target.y = clamp(y);
-  if (!frame) {
+  if (!frame && globalActive) {
     lastFrameTime = 0;
     frame = requestAnimationFrame(step);
   }
@@ -331,11 +334,14 @@ function startGlobal() {
   window.addEventListener("blur", onBlur);
 }
 
-function stopGlobal() {
+function stopGlobal(resetPermission = false) {
+  // No tilt under reduced motion (or after unmount), so there is nothing to ask permission for;
+  // keep `"prompt"` across off-screen/hidden pauses so the iOS button does not unmount on scroll
+  if (resetPermission && motion.permission === "prompt") {
+    motion.permission = "not-required";
+  }
   if (!globalActive) return;
   globalActive = false;
-
-  if (motion.permission === "prompt") motion.permission = "not-required";
 
   window.removeEventListener("deviceorientation", onOrientation);
   window.removeEventListener("deviceorientationabsolute", onAbsoluteOrientation);
@@ -362,16 +368,59 @@ function stopGlobal() {
   notifyTiltListeners();
 }
 
+function hasVisibleNode(): boolean {
+  for (const entry of attachedNodes.values()) {
+    if (entry.inViewport) return true;
+  }
+  return false;
+}
+
 function syncGlobalLifecycle() {
-  if (attachedNodes.size === 0 || globalReducedMotion?.matches) {
-    stopGlobal();
-  } else {
+  const reduced = globalReducedMotion?.matches ?? false;
+  if (!reduced && !document.hidden && hasVisibleNode()) {
     startGlobal();
+  } else {
+    stopGlobal(attachedNodes.size === 0 || reduced);
   }
 }
 
-function onReducedMotionChange() {
-  syncGlobalLifecycle();
+function ensureGlobalLifecycleListeners() {
+  if (!globalReducedMotion) {
+    globalReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  }
+  if (!globalLifecycleListening) {
+    globalLifecycleListening = true;
+    globalReducedMotion.addEventListener("change", syncGlobalLifecycle);
+    document.addEventListener("visibilitychange", syncGlobalLifecycle);
+  }
+  if (!globalObserver && typeof IntersectionObserver !== "undefined") {
+    globalObserver = new IntersectionObserver(
+      (entries) => {
+        let changed = false;
+        for (const ioEntry of entries) {
+          const entry = attachedNodes.get(ioEntry.target as HTMLElement);
+          if (entry && entry.inViewport !== ioEntry.isIntersecting) {
+            entry.inViewport = ioEntry.isIntersecting;
+            changed = true;
+          }
+        }
+        if (changed) syncGlobalLifecycle();
+      },
+      { threshold: 0 }
+    );
+  }
+}
+
+function teardownGlobalLifecycleListeners() {
+  if (globalLifecycleListening) {
+    globalLifecycleListening = false;
+    globalReducedMotion?.removeEventListener("change", syncGlobalLifecycle);
+    document.removeEventListener("visibilitychange", syncGlobalLifecycle);
+  }
+  if (globalObserver) {
+    globalObserver.disconnect();
+    globalObserver = null;
+  }
 }
 
 export interface TiltOptions {
@@ -386,13 +435,16 @@ export function tilt(options: TiltOptions = {}): Attachment<HTMLElement> {
   const writeCss = options.writeCss ?? true;
 
   return (node) => {
-    if (!globalReducedMotion) {
-      globalReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-      globalReducedMotion.addEventListener("change", onReducedMotionChange);
-    }
+    ensureGlobalLifecycleListeners();
 
-    const entry: AttachedEntry = { node, maxTilt, writeCss };
+    const entry: AttachedEntry = {
+      node,
+      maxTilt,
+      writeCss,
+      inViewport: typeof IntersectionObserver === "undefined"
+    };
     attachedNodes.set(node, entry);
+    globalObserver?.observe(node);
 
     let touchId: number | undefined;
 
@@ -447,10 +499,11 @@ export function tilt(options: TiltOptions = {}): Attachment<HTMLElement> {
     node.addEventListener("pointerup", onTouchEnd);
     node.addEventListener("pointercancel", onTouchEnd);
 
-    // Attachments re-run when state they read changes; `startGlobal()` reads `motion.permission`
+    // Attachments re-run when state they read changes; `startGlobal()` / `stopGlobal()` read `motion.permission`
     untrack(syncGlobalLifecycle);
 
     return () => {
+      globalObserver?.unobserve(node);
       node.removeEventListener("pointerdown", onTouchDown);
       node.removeEventListener("pointermove", onTouchMove);
       node.removeEventListener("pointerup", onTouchEnd);
@@ -462,6 +515,9 @@ export function tilt(options: TiltOptions = {}): Attachment<HTMLElement> {
       }
       attachedNodes.delete(node);
       syncGlobalLifecycle();
+      if (attachedNodes.size === 0) {
+        teardownGlobalLifecycleListeners();
+      }
       if (writeCss) {
         for (const name of ["--tilt-x", "--tilt-y", "--tilt-nx", "--tilt-ny"]) {
           node.style.removeProperty(name);
