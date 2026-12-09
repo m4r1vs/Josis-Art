@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import type { Picture } from "vite-imagetools";
-  import { GalleryImage, GalleryVideo } from "$lib/components";
+  import { ContactLinks, GalleryImage, GalleryVideo } from "$lib/components";
   import BusinessCard from "$lib/components/BusinessCard.svelte";
   import { m } from "$lib/paraglide/messages.js";
   import { baseLocale, getLocale, locales, type Locale } from "$lib/paraglide/runtime";
@@ -137,6 +137,13 @@
 </svelte:head>
 
 <div class="landing">
+  <header class="studio-strip">
+    <a class="studio-name" href="#contact">{name}</a>
+    <nav class="studio-nav" aria-label={m["nav.contact"]()}>
+      <ContactLinks variant="compact" />
+    </nav>
+  </header>
+
   <main>
     <!-- The name is printed on the back, which turns inert whenever the artwork is shown -->
     <h1 class="visually-hidden">{name}</h1>
@@ -147,6 +154,7 @@
       <div class="hero-view">
         <div class="card-throw">
           <BusinessCard />
+          <p class="card-caption">{m["card.flip_hint"]()}</p>
         </div>
       </div>
 
@@ -221,12 +229,17 @@
       </section>
     </div>
   </main>
+
+  <footer class="gallery-footer">
+    <p class="footer-name">{name}</p>
+    <ContactLinks variant="full" />
+  </footer>
 </div>
 
 <style>
   .landing {
-    /* Block padding of the hero view plus some air; keeps the card within one screen */
-    --card-reserved: 5rem;
+    /* Block padding of the hero view plus caption and top strip air; keeps the card within one screen */
+    --card-reserved: 6.5rem;
     --gallery-pad: clamp(1.25rem, 4vw, 3rem);
     /* Gaps of the gallery; the hero frame is sized from the column gap and hangs one row gap
        above the first paintings */
@@ -294,12 +307,76 @@
     padding: var(--space-md) var(--gallery-pad) var(--gap-row);
   }
 
+  /* Fixed top-edge studio strip: transparent fade over the gallery wall, strictly single-row and
+     under 48px tall; only interactive controls capture pointer events */
+  .studio-strip {
+    position: fixed;
+    top: 0;
+    inset-inline: 0;
+    z-index: 10;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem clamp(0.75rem, 4vw, 3rem);
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--bg-color) 82%, transparent) 0%,
+      color-mix(in srgb, var(--bg-color) 55%, transparent) 65%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+
+  .studio-name {
+    pointer-events: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-serif);
+    font-size: clamp(0.9375rem, 2.2vw, 1.375rem);
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--text-color);
+    text-decoration: none;
+    padding-block: 0.125rem;
+    transition: color 0.18s ease;
+  }
+
+  .studio-name:hover {
+    color: var(--accent-color);
+  }
+
+  .studio-name:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
+  }
+
+  .studio-nav {
+    flex-shrink: 0;
+  }
+
   /* Full width: the card is an inline-size container (no intrinsic width), so a shrink-to-fit
      wrapper would collapse it */
   .card-throw {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
     width: 100%;
+  }
+
+  .card-caption {
+    margin-top: 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted-color);
+    text-align: center;
+    pointer-events: none;
+    user-select: none;
   }
 
   /* Exactly as large as the paintings that follow (one column, same frame ratio; clearly larger
@@ -332,6 +409,10 @@
 
     .card-throw > :global(*) {
       pointer-events: auto;
+    }
+
+    .card-throw > .card-caption {
+      pointer-events: none;
     }
 
     /* Centred on screen once its view reaches the top (the end of the hero, where `/#work`
@@ -485,6 +566,54 @@
     gap: var(--gap-row);
     max-width: 820px;
     margin: 0 auto;
+  }
+
+  .gallery-footer {
+    max-width: var(--max-width-gallery);
+    margin: 0 auto;
+    padding: var(--space-lg) var(--gallery-pad) var(--space-xl);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-sm);
+  }
+
+  .footer-name {
+    font-family: var(--font-serif);
+    font-size: clamp(1.125rem, 2.2vw, 1.375rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--text-color);
+  }
+
+  @media (min-width: 720px) {
+    .gallery-footer {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio-name {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .studio-name {
+      color: LinkText;
+    }
+
+    .studio-name:focus-visible {
+      outline-color: Highlight;
+    }
+
+    .gallery-footer {
+      border-top-color: CanvasText;
+    }
   }
 
   .visually-hidden {
