@@ -192,6 +192,7 @@
     --ink-muted: #5c564b;
     --paper-accent: #8a4330;
     --paper-line: #ddd5c6;
+    --paper-control-border: #766f63;
     --edge: #e2dacb;
     --edge-lit: #ece6da;
     --edge-shade: #cfc6b5;
@@ -398,6 +399,7 @@
     --text-color: var(--ink);
     --muted-color: var(--ink-muted);
     --border-color: var(--paper-line);
+    --control-border-color: var(--paper-control-border);
     --accent-color: var(--paper-accent);
     --surface-color: var(--edge-lit);
 
