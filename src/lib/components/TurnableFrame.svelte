@@ -537,6 +537,7 @@
   }
 
   .tv-housing {
+    --accent-color: var(--accent-color-dark);
     --depth: clamp(6px, 2.2cqi, 14px);
     --wall-top: #3b3b40;
     --wall-bottom: #121214;

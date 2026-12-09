@@ -169,7 +169,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: #8f8f95;
+    color: #b0b0b7;
     font-family: var(--font-mono);
     font-size: clamp(0.5625rem, 1.4cqi, 0.75rem);
     font-weight: 700;
@@ -239,7 +239,7 @@
   }
 
   .tv-button:hover {
-    color: #a9a9af;
+    color: #d4d4d9;
   }
 
   .tv-button:active .tv-button-cap {
