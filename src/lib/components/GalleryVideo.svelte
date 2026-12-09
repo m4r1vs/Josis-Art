@@ -2,11 +2,14 @@
   import { onMount } from "svelte";
   import { m } from "$lib/paraglide/messages.js";
   import { placeholderImage } from "$lib/placeholder";
+  import { registerVideo, type VideoBudgetController } from "$lib/video-budget";
   import GalleryFigure from "./GalleryFigure.svelte";
 
   interface Props {
     /** Video source URL */
     src: string;
+    /** Optional 720p mobile video source URL used on viewports <= 767px */
+    mobileSrc?: string;
     /** Optional gallery placard text shown beneath the video */
     infoText?: string;
     /** Optional archival catalog number (e.g., "Fig. 04") */
@@ -33,6 +36,7 @@
 
   let {
     src,
+    mobileSrc,
     infoText,
     catalogNumber,
     poster,
@@ -48,33 +52,81 @@
 
   let video: HTMLVideoElement;
   let paused = $state(true);
+  let isMobile = $state(false);
+  let nearViewport = $state(false);
+  let controller: VideoBudgetController | undefined;
+
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
+  const activeSrc = $derived(isMobile && mobileSrc ? mobileSrc : src);
 
-  // Set once the visitor pauses by hand; scrolling back into view then won't restart the loop
-  let pausedByVisitor = false;
-
-  // Loop silently while on screen (so off-screen videos aren't downloaded or decoded), and only
-  // for visitors who have not asked for reduced motion
+  // Select the 720p mobile encode on small viewports, defer metadata loading until near the
+  // viewport, and coordinate playback via video-budget so only the most-visible film plays at once
   onMount(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const mobileQuery = window.matchMedia("(max-width: 767px)");
+    isMobile = mobileQuery.matches;
+    const onMobileChange = (event: MediaQueryListEvent) => {
+      isMobile = event.matches;
+    };
+    mobileQuery.addEventListener("change", onMobileChange);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) video.pause();
-        else if (!pausedByVisitor) video.play().catch(() => {});
+    const autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    controller = registerVideo({
+      element: video,
+      autoplay,
+      play: () => {
+        nearViewport = true;
+        video.play().catch(() => {});
       },
-      { threshold: 0.25 }
+      pause: () => {
+        video.pause();
+      }
+    });
+
+    const preloadObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          nearViewport = true;
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: "250px 0px", threshold: 0 }
     );
-    observer.observe(video);
-    return () => observer.disconnect();
+    preloadObserver.observe(video);
+
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+        controller?.updateVisibility(visible, entry.intersectionRatio);
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] }
+    );
+    visibilityObserver.observe(video);
+
+    return () => {
+      mobileQuery.removeEventListener("change", onMobileChange);
+      preloadObserver.disconnect();
+      visibilityObserver.disconnect();
+      controller?.unregister();
+      controller = undefined;
+    };
   });
 
   // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
   function togglePlayback() {
-    pausedByVisitor = !paused;
-    paused = !paused;
+    if (paused) {
+      nearViewport = true;
+      if (controller) {
+        controller.requestManualPlay();
+      } else {
+        video.play().catch(() => {});
+      }
+    } else if (controller) {
+      controller.markPausedByVisitor();
+    } else {
+      video.pause();
+    }
   }
 </script>
 
@@ -114,7 +166,7 @@
     bind:this={video}
     bind:paused
     class="artwork-media"
-    {src}
+    src={activeSrc}
     {poster}
     {width}
     {height}
@@ -125,7 +177,7 @@
     muted
     playsinline
     disablepictureinpicture
-    preload="metadata"
+    preload={nearViewport ? "metadata" : "none"}
     aria-label={computedAriaLabel}
   ></video>
 </GalleryFigure>
