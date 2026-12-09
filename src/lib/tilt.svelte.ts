@@ -337,12 +337,14 @@ export function tilt(): Attachment<HTMLElement> {
       node.addEventListener("pointercancel", onTouchEnd);
     }
 
-    function stop() {
+    function stop(resetPermission = false) {
+      // No tilt under reduced motion (or after unmount), so there is nothing to ask permission for;
+      // keep `"prompt"` across off-screen pauses so the iOS button does not unmount on scroll
+      if (resetPermission && motion.permission === "prompt") {
+        motion.permission = "not-required";
+      }
       if (!active) return;
       active = false;
-
-      // No tilt under reduced motion, so there is nothing to ask permission for
-      if (motion.permission === "prompt") motion.permission = "not-required";
 
       window.removeEventListener("deviceorientation", onOrientation);
       window.removeEventListener("deviceorientationabsolute", onAbsoluteOrientation);
@@ -359,6 +361,7 @@ export function tilt(): Attachment<HTMLElement> {
 
       cancelAnimationFrame(frame);
       frame = 0;
+      invalidateCenter();
       orientationActive = false;
       neutral = undefined;
       lastReadingTime = 0;
@@ -369,18 +372,37 @@ export function tilt(): Attachment<HTMLElement> {
       write();
     }
 
-    function onReducedMotionChange() {
-      if (reducedMotion.matches) stop();
-      else start();
+    let inViewport = typeof IntersectionObserver === "undefined";
+
+    function sync() {
+      if (!reducedMotion.matches && inViewport && !document.hidden) start();
+      else stop(reducedMotion.matches);
     }
 
-    // Attachments re-run when state they read changes; `start()` reads `motion.permission`
-    untrack(onReducedMotionChange);
-    reducedMotion.addEventListener("change", onReducedMotionChange);
+    // Attachments re-run when state they read changes; `start()` / `stop()` read `motion.permission`
+    untrack(sync);
+    reducedMotion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+
+    let observer: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          inViewport = entry.isIntersecting;
+          sync();
+        },
+        { threshold: 0 }
+      );
+      observer.observe(node);
+    }
 
     return () => {
-      reducedMotion.removeEventListener("change", onReducedMotionChange);
-      stop();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      reducedMotion.removeEventListener("change", sync);
+      stop(true);
       for (const name of ["--tilt-x", "--tilt-y", "--tilt-nx", "--tilt-ny"]) {
         node.style.removeProperty(name);
       }
