@@ -1,6 +1,7 @@
 import type { Handle } from "@sveltejs/kit";
 import { sequence } from "@sveltejs/kit/hooks";
 import { paraglideMiddleware } from "$lib/paraglide/server";
+import { applyPublicCacheHeaders } from "$lib/server/cache-headers";
 
 const logVisitor: Handle = async ({ event, resolve }) => {
   const clientAddress =
@@ -16,6 +17,11 @@ const logVisitor: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
+const handleCacheHeaders: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  return applyPublicCacheHeaders(event, response);
+};
+
 const handleParaglide: Handle = ({ event, resolve }) =>
   paraglideMiddleware(event.request, ({ request, locale }) => {
     event.request = request;
@@ -25,4 +31,4 @@ const handleParaglide: Handle = ({ event, resolve }) =>
     });
   });
 
-export const handle: Handle = sequence(logVisitor, handleParaglide);
+export const handle: Handle = sequence(logVisitor, handleCacheHeaders, handleParaglide);

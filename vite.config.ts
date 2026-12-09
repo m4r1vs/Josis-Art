@@ -15,7 +15,7 @@ export default defineConfig({
     paraglideVitePlugin({
       project: path.resolve(root, "project.inlang"),
       outdir: path.resolve(root, "src/lib/paraglide"),
-      strategy: ["url", "cookie", "preferredLanguage", "baseLocale"]
+      strategy: ["url", "baseLocale"]
     }),
     enhancedImages()
   ],
