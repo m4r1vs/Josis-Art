@@ -25,4 +25,21 @@ const handleParaglide: Handle = ({ event, resolve }) =>
     });
   });
 
-export const handle: Handle = sequence(logVisitor, handleParaglide);
+const FALLBACK_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+
+const setSecurityHeaders: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+
+  if (!response.headers.has("content-security-policy")) {
+    response.headers.set("Content-Security-Policy", FALLBACK_CSP);
+  }
+
+  return response;
+};
+
+export const handle: Handle = sequence(setSecurityHeaders, logVisitor, handleParaglide);
