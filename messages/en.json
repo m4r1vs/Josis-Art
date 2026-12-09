@@ -82,19 +82,5 @@
   },
   "nav": {
     "language": "Language"
-  },
-  "gallery": {
-    "canvas_label": "Interactive 3D exhibition room",
-    "open_card": "{name}: open business card",
-    "close_card": "Close business card",
-    "bay_indicators": "Gallery bay indicators",
-    "bay_label": "Gallery bay {number}",
-    "contact_links": "Contact links",
-    "artwork_index": "Exhibition index",
-    "focus_artwork": "Focus {title}",
-    "flip_artwork": "Flip {title}",
-    "previous_work": "Previous artwork",
-    "next_work": "Next artwork",
-    "play_film": "{action} {title}"
   }
 }

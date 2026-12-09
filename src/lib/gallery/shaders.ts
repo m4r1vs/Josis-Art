@@ -1,20 +1,111 @@
 import * as THREE from "three";
 
 /**
- * Lightweight soft contact shadow shader placed behind each framed artwork on the wall.
- * Avoids expensive real-time shadow maps while responding dynamically to frame tilt,
- * lift off the wall, and 3D flip angle (`cosAngle`).
+ * Full-viewport painted drywall shader matching `+layout.svelte` & `+page.svelte`:
+ * - Exact Museum Alabaster (#faf9f6) / Archival Charcoal (#111110) base color
+ * - Real 420px wall-light.webp (multiply @ 0.06) / wall-dark.webp (screen @ 0.06) tile
+ * - Scrolls 1:1 with document scrollY and zooms smoothly (1/1.4 -> 1) about the hero
+ *   painting's center during the hero scroll throw (0 -> 100svh)
+ * - Viewport-fixed radial vignette (ellipse at 50% 18%)
  */
-export function createContactShadowMaterial(isDark: boolean): THREE.ShaderMaterial {
+export function createWallMaterial(
+  wallLightTex: THREE.Texture,
+  wallDarkTex: THREE.Texture
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    depthWrite: false,
+    depthTest: false,
+    uniforms: {
+      uWallLightTex: { value: wallLightTex },
+      uWallDarkTex: { value: wallDarkTex },
+      uIsDark: { value: 0.0 },
+      uResolution: { value: new THREE.Vector2(1280, 800) },
+      uScrollY: { value: 0.0 },
+      uZoom: { value: 1.0 },
+      uZoomOriginY: { value: 1200.0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.9999, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uWallLightTex;
+      uniform sampler2D uWallDarkTex;
+      uniform float uIsDark;
+      uniform vec2 uResolution;
+      uniform float uScrollY;
+      uniform float uZoom;
+      uniform float uZoomOriginY;
+      varying vec2 vUv;
+
+      void main() {
+        // CSS viewport pixel coordinates (origin top-left)
+        vec2 cssPx = vec2(vUv.x * uResolution.x, (1.0 - vUv.y) * uResolution.y);
+        // Document-space position relative to horizontal center
+        vec2 pagePos = vec2(cssPx.x - uResolution.x * 0.5, cssPx.y + uScrollY);
+
+        // Apply hero approach zoom around (0, uZoomOriginY)
+        vec2 origin = vec2(0.0, uZoomOriginY);
+        vec2 wallPos = origin + (pagePos - origin) / max(uZoom, 0.01);
+
+        // 420px seamless drywall tile
+        vec2 tileUv = vec2(wallPos.x / 420.0, -wallPos.y / 420.0);
+
+        // Exact CSS base colors in sRGB
+        vec3 bgLight = vec3(250.0 / 255.0, 249.0 / 255.0, 246.0 / 255.0); // #faf9f6
+        vec3 bgDark = vec3(17.0 / 255.0, 17.0 / 255.0, 16.0 / 255.0);    // #111110
+        vec3 baseColor = mix(bgLight, bgDark, uIsDark);
+
+        // Viewport-fixed radial vignette: ellipse at 50% 18%
+        vec2 vigDelta = vec2(
+          (vUv.x - 0.5) / 0.5,
+          ((1.0 - vUv.y) - 0.18) / 0.82
+        );
+        float vigDist = clamp(length(vigDelta), 0.0, 1.0);
+
+        vec4 vigLight = mix(
+          vec4(1.0, 1.0, 1.0, 0.35),
+          vec4(216.0 / 255.0, 211.0 / 255.0, 198.0 / 255.0, 0.22),
+          vigDist
+        );
+        vec4 vigDark = mix(
+          vec4(1.0, 250.0 / 255.0, 240.0 / 255.0, 0.03),
+          vec4(0.0, 0.0, 0.0, 0.35),
+          vigDist
+        );
+        vec4 vig = mix(vigLight, vigDark, uIsDark);
+        vec3 withVig = mix(baseColor, vig.rgb, vig.a);
+
+        // Drywall grain blend: multiply @ 0.06 in light, screen @ 0.06 in dark
+        vec3 grainLight = texture2D(uWallLightTex, tileUv).rgb;
+        vec3 grainDark = texture2D(uWallDarkTex, tileUv).rgb;
+
+        vec3 blendedLight = mix(withVig, withVig * grainLight, 0.06);
+        vec3 blendedDark = mix(withVig, 1.0 - (1.0 - withVig) * (1.0 - grainDark), 0.06);
+        vec3 finalColor = mix(blendedLight, blendedDark, uIsDark);
+
+        gl_FragColor = vec4(finalColor, 1.0);
+      }
+    `
+  });
+}
+
+/**
+ * Soft two-layer elliptical radial-gradient shadow matching `.card-shadow` and `.turn-shadow`.
+ */
+export function createSoftShadowMaterial(
+  color: THREE.Color,
+  opacity: number
+): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: {
-      uColor: { value: new THREE.Color(isDark ? 0x050504 : 0x1f1e1c) },
-      uOpacity: { value: isDark ? 0.56 : 0.19 },
-      uOffset: { value: new THREE.Vector2(0.03, -0.045) },
-      uSoftness: { value: 0.14 },
-      uCosAngle: { value: 1.0 }
+      uColor: { value: color.clone() },
+      uOpacity: { value: opacity }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -26,28 +117,20 @@ export function createContactShadowMaterial(isDark: boolean): THREE.ShaderMateri
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform float uOpacity;
-      uniform vec2 uOffset;
-      uniform float uSoftness;
-      uniform float uCosAngle;
       varying vec2 vUv;
 
-      float sdBox(vec2 p, vec2 b) {
-        vec2 d = abs(p) - b;
-        return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-      }
-
       void main() {
-        vec2 centered = (vUv - 0.5) * 2.0 - uOffset;
-        // Narrow horizontally as the frame rotates during a 3D flip
-        float halfW = max(0.08, 0.68 * abs(uCosAngle));
-        float halfH = 0.68;
+        vec2 p = (vUv - 0.5) * 2.0;
+        // Rounded-rectangle distance for realistic frame/card cast shadow
+        vec2 boxHalf = vec2(0.72, 0.72);
+        vec2 q = abs(p) - boxHalf;
+        float boxDist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
 
-        float dist = sdBox(centered, vec2(halfW, halfH));
-        // Layered ambient penumbra + tighter contact shadow
-        float soft = 1.0 - smoothstep(-0.02, uSoftness * 2.1, dist);
-        float contact = 1.0 - smoothstep(-0.02, uSoftness * 0.72, dist);
-        float alpha = (soft * 0.55 + contact * 0.45) * uOpacity;
+        float core = 1.0 - smoothstep(-0.08, 0.28, boxDist);
+        float halo = 1.0 - smoothstep(-0.18, 0.34, boxDist);
+        float alpha = clamp(core * 0.72 + halo * 0.28, 0.0, 1.0) * uOpacity;
 
+        if (alpha < 0.002) discard;
         gl_FragColor = vec4(uColor, alpha);
       }
     `
@@ -55,19 +138,14 @@ export function createContactShadowMaterial(isDark: boolean): THREE.ShaderMateri
 }
 
 /**
- * Understated interactive edge sparkle shader positioned along the upper-right frame corner.
- * Matches the Stitch design's warm pinpoint museum glint, reacting subtly to focus proximity,
- * pointer position, touch drag, and device orientation tilt.
+ * Subtle drifting radial paper sheen for the business card's paper back (matching `.face.back::after`).
  */
-export function createEdgeSparkleMaterial(): THREE.ShaderMaterial {
+export function createPaperSheenMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
     uniforms: {
-      uIntensity: { value: 0.0 },
-      uTime: { value: 0.0 },
-      uColor: { value: new THREE.Color(0xfff4d6) }
+      uOffset: { value: new THREE.Vector2(0, 0) }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -77,69 +155,14 @@ export function createEdgeSparkleMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uIntensity;
-      uniform float uTime;
-      uniform vec3 uColor;
+      uniform vec2 uOffset;
       varying vec2 vUv;
 
       void main() {
-        vec2 p = (vUv - 0.5) * 2.0;
-        float r = length(p);
-
-        // Soft warm pinpoint core + delicate museum cross-glint
-        float core = exp(-r * r * 14.0);
-        float halo = exp(-r * r * 3.6) * 0.42;
-        float crossH = exp(-abs(p.y) * 14.0) * exp(-abs(p.x) * 3.2) * 0.34;
-        float crossV = exp(-abs(p.x) * 14.0) * exp(-abs(p.y) * 3.2) * 0.34;
-
-        float shimmer = 0.92 + 0.08 * sin(uTime * 2.4);
-        float alpha = (core + halo + crossH + crossV) * uIntensity * shimmer;
-
-        gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.95));
-      }
-    `
-  });
-}
-
-/**
- * Subtle gallery wall shader with soft overhead museum spotlight washes that follow
- * the focused artwork, adapting to Museum Alabaster (light) and Archival Charcoal (dark).
- */
-export function createGalleryWallMaterial(isDark: boolean): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uBaseColor: { value: new THREE.Color(isDark ? 0x111110 : 0xf4f3ef) },
-      uSpotColor: { value: new THREE.Color(isDark ? 0x1e1d1a : 0xfffdf7) },
-      uVignetteColor: { value: new THREE.Color(isDark ? 0x0a0a09 : 0xe9e6de) },
-      uFocusX: { value: 0.0 }
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vWorldPos = worldPos.xyz;
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uBaseColor;
-      uniform vec3 uSpotColor;
-      uniform vec3 uVignetteColor;
-      uniform float uFocusX;
-      varying vec3 vWorldPos;
-
-      void main() {
-        // Soft overhead spotlight centered slightly above the focused artwork
-        float dx = (vWorldPos.x - uFocusX) * 0.32;
-        float dy = (vWorldPos.y - 0.85) * 0.42;
-        float spot = exp(-(dx * dx + dy * dy));
-
-        // Gentle vertical museum wall gradient (warmer near ceiling wash, grounded near floor)
-        float floorFade = smoothstep(-2.4, -0.8, vWorldPos.y);
-        vec3 col = mix(uVignetteColor, uBaseColor, 0.55 + 0.45 * floorFade);
-        col = mix(col, uSpotColor, spot * 0.68);
-
-        gl_FragColor = vec4(col, 1.0);
+        vec2 center = vec2(0.5, 0.5) + uOffset;
+        float d = length(vUv - center);
+        float glow = (1.0 - smoothstep(0.0, 0.55, d)) * 0.20;
+        gl_FragColor = vec4(1.0, 1.0, 1.0, glow);
       }
     `
   });
