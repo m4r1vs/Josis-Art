@@ -246,6 +246,10 @@
      page, so every frame stays nailed to its spot, and it can reach past the page edges (clipped
      sideways by `.landing`; overflow above the page is never scrollable), which the zoom below
      needs while it is scaled down. Same texture tokens as the layout's layer */
+  :global(body:has(.landing)) {
+    font-family: var(--font-serif-fallback);
+  }
+
   :global(body:has(.landing)::before) {
     display: none;
   }
@@ -494,6 +498,7 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    font-family: system-ui, sans-serif;
   }
 
   /* Paintings in pairs; prints in pairs with the third centred beneath */
