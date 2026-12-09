@@ -3,11 +3,14 @@
   import type { Picture } from "vite-imagetools";
   import { m } from "$lib/paraglide/messages.js";
   import { placeholderImage } from "$lib/placeholder";
+  import { registerVideo, type VideoBudgetController } from "$lib/video-budget";
   import GalleryFigure from "./GalleryFigure.svelte";
 
   interface Props {
     /** Video source URL */
     src: string;
+    /** Optional 720p mobile video source URL used on viewports <= 767px */
+    mobileSrc?: string;
     /** Optional gallery placard text shown beneath the video */
     infoText?: string;
     /** Optional archival catalog number (e.g., "Fig. 04") */
@@ -36,6 +39,7 @@
 
   let {
     src,
+    mobileSrc,
     infoText,
     catalogNumber,
     poster,
@@ -52,71 +56,84 @@
 
   let video: HTMLVideoElement;
   let paused = $state(true);
+  let isMobile = $state(false);
   let shouldLoad = $state(false);
   let preload = $state<"none" | "metadata">("none");
   let hasLoadedData = $state(false);
+  let controller: VideoBudgetController | undefined;
+
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
+  const activeSrc = $derived(isMobile && mobileSrc ? mobileSrc : src);
 
-  // Set once the visitor pauses by hand; scrolling back into view then won't restart the loop
-  let pausedByVisitor = false;
-
-  // Defer attaching the video src until near the viewport, and loop silently while on screen
-  // only for visitors who have not asked for reduced motion
+  // Select the 720p mobile encode on small viewports, defer attaching the video src until near
+  // the viewport, and coordinate playback via video-budget so only the most-visible film plays at once
   onMount(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // With a poster, skip downloading MP4 bytes until the visitor clicks Play.
-      // Without a poster, fetch metadata near the viewport so the frame does not stay blank.
-      if (poster) return;
+    const mobileQuery = window.matchMedia("(max-width: 767px)");
+    isMobile = mobileQuery.matches;
+    const onMobileChange = (event: MediaQueryListEvent) => {
+      isMobile = event.matches;
+    };
+    mobileQuery.addEventListener("change", onMobileChange);
 
-      const proximityObserver = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
-          preload = "metadata";
+    const autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let playRequested = false;
+
+    controller = registerVideo({
+      element: video,
+      autoplay,
+      play: () => {
+        playRequested = true;
+        if (!shouldLoad) {
           shouldLoad = true;
-          proximityObserver.disconnect();
-        },
-        { rootMargin: "200px 0px" }
-      );
-      proximityObserver.observe(video);
-      return () => proximityObserver.disconnect();
-    }
-
-    const proximityObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        shouldLoad = true;
-        proximityObserver.disconnect();
-      },
-      { rootMargin: "200px 0px" }
-    );
-    proximityObserver.observe(video);
-
-    let isIntersecting = false;
-    const playbackObserver = new IntersectionObserver(
-      ([entry]) => {
-        isIntersecting = entry.isIntersecting;
-        if (!entry.isIntersecting) {
-          video.pause();
-        } else if (!pausedByVisitor) {
-          if (!shouldLoad) {
-            shouldLoad = true;
-            void tick().then(() => {
-              if (video && isIntersecting && !pausedByVisitor) {
-                video.play().catch(() => {});
-              }
-            });
-          } else {
-            video.play().catch(() => {});
-          }
+          void tick().then(() => {
+            if (video && playRequested) {
+              video.play().catch(() => {});
+            }
+          });
+        } else {
+          video.play().catch(() => {});
         }
       },
-      { threshold: 0.25 }
+      pause: () => {
+        playRequested = false;
+        video.pause();
+      }
+    });
+
+    // For reduced motion with a poster, skip attaching src on scroll so zero MP4 bytes download
+    // until the visitor clicks Play. Without a poster, fetch metadata near the viewport so the
+    // frame does not stay blank.
+    let proximityObserver: IntersectionObserver | undefined;
+    if (autoplay || !poster) {
+      proximityObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          if (!autoplay) {
+            preload = "metadata";
+          }
+          shouldLoad = true;
+          proximityObserver?.disconnect();
+        },
+        { rootMargin: "250px 0px", threshold: 0 }
+      );
+      proximityObserver.observe(video);
+    }
+
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+        controller?.updateVisibility(visible, entry.intersectionRatio);
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] }
     );
-    playbackObserver.observe(video);
+    visibilityObserver.observe(video);
 
     return () => {
-      proximityObserver.disconnect();
-      playbackObserver.disconnect();
+      mobileQuery.removeEventListener("change", onMobileChange);
+      proximityObserver?.disconnect();
+      visibilityObserver.disconnect();
+      controller?.unregister();
+      controller = undefined;
     };
   });
 
@@ -124,12 +141,21 @@
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
   async function togglePlayback() {
-    if (!shouldLoad) {
-      shouldLoad = true;
-      await tick();
+    if (paused) {
+      if (!shouldLoad) {
+        shouldLoad = true;
+        await tick();
+      }
+      if (controller) {
+        controller.requestManualPlay();
+      } else {
+        video.play().catch(() => {});
+      }
+    } else if (controller) {
+      controller.markPausedByVisitor();
+    } else {
+      video.pause();
     }
-    pausedByVisitor = !paused;
-    paused = !paused;
   }
 </script>
 
@@ -170,7 +196,7 @@
       bind:this={video}
       bind:paused
       class="artwork-media"
-      src={shouldLoad ? src : undefined}
+      src={shouldLoad ? activeSrc : undefined}
       {width}
       {height}
       style:background-image={placeholder
