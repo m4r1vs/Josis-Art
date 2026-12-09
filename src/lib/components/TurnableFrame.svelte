@@ -233,9 +233,8 @@
     --plywood: #dcc09a;
     --sticker: #f7f3ea;
     --sticker-ink: #24201b;
-    /* Plywood grain: wide tile, stretched noise. Filter region = tile, so `stitchTiles` makes it
-       seamless (each back shows a random cut of it) */
-    --plywood-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='400'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.2' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .16 0 0 0 1.25 -.5'/%3E%3C/filter%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .28 0 0 0 0 .15 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    /* Plywood grain: pre-baked seamless WebP tile (each back shows a random cut of it) */
+    --plywood-texture: url("$lib/assets/textures/plywood.webp");
     /* Colour of the edges' back half (where they meet the back) */
     --edge-back: var(--wood-shade);
     /* A frame is a few centimetres deep */
@@ -264,18 +263,30 @@
     transition-duration: 80ms, 0.35s;
   }
 
-  /* A filled, blurred rectangle (an outer box-shadow would leave a hole where the frame no
-     longer covers it mid-turn). At rest it hangs just below the frame; lifted, it drops further,
-     spreads and fades a little, and it narrows with the frame as that turns edge-on */
+  /* A filled, soft radial-gradient shadow (an outer box-shadow leaves a hole mid-turn, and
+     animating filter: blur() triggers per-frame repaints). Animated only by opacity, translate,
+     and scale on the compositor */
   .turn-shadow {
     position: absolute;
-    inset: 0 14px;
+    inset: -24px -16px;
     pointer-events: none;
-    background: var(--frame-cast);
-    filter: blur(13px);
-    opacity: calc(1 - var(--lift) * 0.25);
-    translate: 0 calc(2px + var(--lift) * 16px);
-    scale: calc(max(var(--facing), 0.06) * (1 + var(--lift) * 0.06)) calc(1 + var(--lift) * 0.04);
+    background:
+      radial-gradient(
+        ellipse 48% 48% at 50% 50%,
+        color-mix(in srgb, var(--frame-cast) 94%, transparent) 0%,
+        color-mix(in srgb, var(--frame-cast) 68%, transparent) 48%,
+        color-mix(in srgb, var(--frame-cast) 24%, transparent) 76%,
+        transparent 100%
+      ),
+      radial-gradient(
+        ellipse 50% 50% at 50% 50%,
+        color-mix(in srgb, var(--frame-cast) 36%, transparent) 0%,
+        color-mix(in srgb, var(--frame-cast) 12%, transparent) 68%,
+        transparent 100%
+      );
+    opacity: calc(1 - var(--lift) * 0.28);
+    translate: 0 calc(6px + var(--lift) * 16px);
+    scale: calc(max(var(--facing), 0.08) * (1 + var(--lift) * 0.1)) calc(1 + var(--lift) * 0.08);
     will-change: transform, opacity;
   }
 
@@ -499,8 +510,8 @@
     --tv-hole: #060607;
     --tv-label: #e4e3de;
     --tv-label-ink: #1d1d1f;
-    /* Matte plastic: sparse light specks */
-    --tv-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='t' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 -0.22'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23t)'/%3E%3C/svg%3E");
+    /* Matte plastic: pre-baked seamless WebP tile */
+    --tv-texture: url("$lib/assets/textures/tv.webp");
     --edge-back: var(--tv-rim);
   }
 
