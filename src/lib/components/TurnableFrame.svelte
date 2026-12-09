@@ -266,16 +266,17 @@
 
   /* A filled, blurred rectangle (an outer box-shadow would leave a hole where the frame no
      longer covers it mid-turn). At rest it hangs just below the frame; lifted, it drops further,
-     softens, spreads and fades a little, and it narrows with the frame as that turns edge-on */
+     spreads and fades a little, and it narrows with the frame as that turns edge-on */
   .turn-shadow {
     position: absolute;
     inset: 0 14px;
     pointer-events: none;
     background: var(--frame-cast);
-    filter: blur(calc(13px + var(--lift) * 12px));
+    filter: blur(13px);
     opacity: calc(1 - var(--lift) * 0.25);
     translate: 0 calc(2px + var(--lift) * 16px);
     scale: calc(max(var(--facing), 0.06) * (1 + var(--lift) * 0.06)) calc(1 + var(--lift) * 0.04);
+    will-change: transform, opacity;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -728,6 +729,10 @@
       transition:
         opacity 0.15s ease,
         visibility 0s linear 0.15s;
+    }
+
+    .turn-shadow {
+      will-change: auto;
     }
 
     .edge {
