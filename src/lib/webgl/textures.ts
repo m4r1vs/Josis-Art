@@ -14,6 +14,29 @@ function mulberry32(seed: number) {
 }
 
 /**
+ * Returns a canvas sized to `targetW × targetH`, reusing `existing` only when its pixel
+ * dimensions match. WebGL2 allocates immutable storage (`texStorage2D`), so resizing a canvas
+ * in place would cause `texSubImage2D` to stamp into a sub-region of the old texture.
+ */
+function prepareCanvasForTexture(
+  targetW: number,
+  targetH: number,
+  existing?: THREE.CanvasTexture
+): { canvas: HTMLCanvasElement; reusable: THREE.CanvasTexture | null } {
+  if (existing) {
+    const existingCanvas = existing.image as HTMLCanvasElement | undefined;
+    if (existingCanvas && existingCanvas.width === targetW && existingCanvas.height === targetH) {
+      return { canvas: existingCanvas, reusable: existing };
+    }
+    existing.dispose();
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = targetW;
+  canvas.height = targetH;
+  return { canvas, reusable: null };
+}
+
+/**
  * Generates a reusable soft wall-shadow texture (single low-poly quad per frame/card).
  */
 export function createSoftShadowTexture(): THREE.CanvasTexture {
@@ -24,13 +47,13 @@ export function createSoftShadowTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (ctx) {
     ctx.clearRect(0, 0, size, size);
-    // Layered soft rounded rectangles (works identically across all Canvas2D backends)
-    const steps = 18;
+    // Feather-soft layered rounded rectangles (starts near-zero opacity for a smooth penumbra)
+    const steps = 28;
     for (let i = 0; i < steps; i++) {
       const t = i / (steps - 1);
-      const inset = 12 + t * 38;
-      const radius = 34 * (1 - t * 0.75);
-      const alpha = 0.045 + t * 0.03;
+      const inset = 6 + t * 52;
+      const radius = 44 * (1 - t * 0.72);
+      const alpha = 0.004 + t * t * 0.095;
       ctx.fillStyle = `rgba(32, 27, 21, ${alpha.toFixed(4)})`;
       ctx.beginPath();
       ctx.roundRect(inset, inset, size - inset * 2, size - inset * 2, radius);
@@ -58,14 +81,20 @@ export function renderCardBackTexture(
   existing?: THREE.CanvasTexture
 ): THREE.CanvasTexture {
   const rect = backEl.getBoundingClientRect();
-  const w = Math.max(120, Math.round(rect.width || 256));
-  const h = Math.max(180, Math.round(rect.height || 396));
+  const offsetW = backEl.offsetWidth;
+  const offsetH = backEl.offsetHeight;
+  const w = Math.max(120, Math.round(offsetW || rect.width || 256));
+  const h = Math.max(180, Math.round(offsetH || rect.height || 396));
+  // Normalize child bounding rects if an ancestor (e.g. `.card-throw`) is CSS-scaled during scroll
+  const scaleX = offsetW > 0 && rect.width > 0 ? rect.width / offsetW : 1;
+  const scaleY = offsetH > 0 && rect.height > 0 ? rect.height / offsetH : 1;
   const scale = Math.min(Math.max(dpr, 1.5), 2.5);
 
-  const canvas =
-    (existing?.image as HTMLCanvasElement | undefined) ?? document.createElement("canvas");
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
+  const { canvas, reusable } = prepareCanvasForTexture(
+    Math.round(w * scale),
+    Math.round(h * scale),
+    existing
+  );
 
   const ctx = canvas.getContext("2d");
   if (ctx) {
@@ -119,9 +148,9 @@ export function renderCardBackTexture(
       ) => {
         const cs = getComputedStyle(el);
         const er = el.getBoundingClientRect();
-        const x = er.left - rect.left;
-        const y = er.top - rect.top;
-        const maxW = Math.max(20, er.width + 2);
+        const x = (er.left - rect.left) / scaleX;
+        const y = (er.top - rect.top) / scaleY;
+        const maxW = Math.max(20, er.width / scaleX + 2);
         const fontSize = parseFloat(cs.fontSize) || 16;
         const lineHeight = parseFloat(cs.lineHeight) || fontSize * 1.25;
         const fontWeight = cs.fontWeight || "400";
@@ -179,9 +208,9 @@ export function renderCardBackTexture(
     ctx.restore();
   }
 
-  if (existing) {
-    existing.needsUpdate = true;
-    return existing;
+  if (reusable) {
+    reusable.needsUpdate = true;
+    return reusable;
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -208,10 +237,11 @@ export function renderWoodBackTexture(
   const h = Math.max(160, Math.round(height));
   const scale = Math.min(Math.max(dpr, 1), 2);
 
-  const canvas =
-    (existing?.image as HTMLCanvasElement | undefined) ?? document.createElement("canvas");
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
+  const { canvas, reusable } = prepareCanvasForTexture(
+    Math.round(w * scale),
+    Math.round(h * scale),
+    existing
+  );
 
   const ctx = canvas.getContext("2d");
   if (ctx) {
@@ -373,9 +403,9 @@ export function renderWoodBackTexture(
     ctx.restore();
   }
 
-  if (existing) {
-    existing.needsUpdate = true;
-    return existing;
+  if (reusable) {
+    reusable.needsUpdate = true;
+    return reusable;
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -411,10 +441,11 @@ export function renderTvBackTexture(
   const h = Math.max(135, Math.round(height));
   const scale = Math.min(Math.max(dpr, 1), 2);
 
-  const canvas =
-    (existing?.image as HTMLCanvasElement | undefined) ?? document.createElement("canvas");
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
+  const { canvas, reusable } = prepareCanvasForTexture(
+    Math.round(w * scale),
+    Math.round(h * scale),
+    existing
+  );
 
   const ctx = canvas.getContext("2d");
   if (ctx) {
@@ -759,9 +790,9 @@ export function renderTvBackTexture(
     ctx.restore();
   }
 
-  if (existing) {
-    existing.needsUpdate = true;
-    return existing;
+  if (reusable) {
+    reusable.needsUpdate = true;
+    return reusable;
   }
 
   const tex = new THREE.CanvasTexture(canvas);

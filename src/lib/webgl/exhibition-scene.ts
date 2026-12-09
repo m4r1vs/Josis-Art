@@ -90,6 +90,31 @@ function isDarkTheme(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+function measureCardStage(stageEl: HTMLElement): CachedRect {
+  const sr = stageEl.getBoundingClientRect();
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  // Use unscaled layout dimensions so `.card-throw` CSS `scale` during scroll never shrinks the
+  // cached card size or triggers a mismatched back-texture resize.
+  const width = Math.max(1, stageEl.offsetWidth || sr.width);
+  const height = Math.max(1, stageEl.offsetHeight || sr.height);
+  const centerX = sr.left + sr.width / 2;
+  const centerY = sr.top + sr.height / 2;
+  const borderW = Math.min(9, Math.max(4, width * 0.016));
+
+  return {
+    docLeft: centerX - width / 2 + scrollX,
+    docTop: centerY - height / 2 + scrollY,
+    width,
+    height,
+    borderW,
+    mediaOffsetX: 0,
+    mediaOffsetY: 0,
+    mediaW: width - borderW * 2,
+    mediaH: height - borderW * 2
+  };
+}
+
 function measureStage(stageEl: HTMLElement, mediaEl: HTMLElement | null): CachedRect {
   const sr = stageEl.getBoundingClientRect();
   const scrollX = window.scrollX;
@@ -286,7 +311,7 @@ export function mountExhibitionScene(
       currentAngle: reg.getTurns() * Math.PI,
       currentTiltX: 0,
       currentTiltY: 0,
-      rect: measureStage(reg.stageEl, null)
+      rect: measureCardStage(reg.stageEl)
     };
   }
 
@@ -455,7 +480,7 @@ export function mountExhibitionScene(
   function refreshLayoutMeasurements() {
     layoutDirty = false;
     if (ctx.card && cardVisual) {
-      const next = measureStage(ctx.card.stageEl, null);
+      const next = measureCardStage(ctx.card.stageEl);
       if (
         Math.abs(next.width - cardVisual.rect.width) > 1 ||
         Math.abs(next.height - cardVisual.rect.height) > 1
@@ -730,14 +755,25 @@ export function mountExhibitionScene(
       cv.sparkleMat.uniforms.uTilt.value.set(cv.currentTiltX, cv.currentTiltY);
       cv.sparkleMat.uniforms.uHover.value = tiltState.pointerActive ? 0.5 : 0.25;
 
-      // Card shadow
+      // Card shadow: placed strictly behind the tilted/turning card's deepest Z corner and
+      // perspective-compensated so it never clips through the card or shifts in apparent size
       const facing = Math.max(0.08, Math.abs(Math.cos(cv.currentAngle)));
-      cv.shadow.position.set(
-        baseWorldX - cv.currentTiltX * 12,
-        baseWorldY + throwY + introY - 22 - cv.currentTiltY * 8,
-        cardZ - 16
+      const cardBackZ =
+        (width / 2) * Math.abs(Math.sin(cv.group.rotation.y)) +
+        (height / 2) * Math.abs(Math.sin(cv.group.rotation.x)) +
+        depth / 2 +
+        8;
+      const cardShadowZ = cardZ - Math.max(16, cardBackZ * cardScale);
+      const cardCamDist = Math.max(1, camera.position.z - cardZ);
+      const cardPersp = (camera.position.z - cardShadowZ) / cardCamDist;
+      const cardShadowX = baseWorldX - cv.currentTiltX * 12;
+      const cardShadowY = baseWorldY + throwY + introY - 22 - cv.currentTiltY * 8;
+      cv.shadow.position.set(cardShadowX * cardPersp, cardShadowY * cardPersp, cardShadowZ);
+      cv.shadow.scale.set(
+        width * 1.24 * facing * cardScale * cardPersp,
+        height * 1.18 * cardScale * cardPersp,
+        1
       );
-      cv.shadow.scale.set(width * 1.24 * facing * cardScale, height * 1.18 * cardScale, 1);
       cv.shadowMat.opacity =
         (dark ? 0.45 : 0.24) * cardIntroState.shadowOpacity * (1 - throwT * 0.85);
       cv.group.visible = throwT < 0.99;
@@ -832,14 +868,26 @@ export function mountExhibitionScene(
       fv.sparkleMat.uniforms.uTilt.value.set(fv.currentTiltX, fv.currentTiltY);
       fv.sparkleMat.uniforms.uHover.value = fv.currentHover;
 
-      // Soft cast wall shadow
+      // Soft cast wall shadow: placed strictly behind the tilted/hovered/turning frame's deepest Z
+      // corner and perspective-compensated back to the wall plane so it never slices through the
+      // frame or TV mesh
       const facing = Math.max(0.08, Math.abs(Math.cos(fv.currentAngle)));
-      fv.shadow.position.set(
-        worldX + 8 - fv.currentTiltX * 8,
-        worldY - 12 - lift * 16 - fv.currentTiltY * 6,
-        -12
+      const frameDepth = Math.min(16, Math.max(6, width * 0.03));
+      const frameBackZ =
+        (width / 2) * Math.abs(Math.sin(fv.group.rotation.y)) +
+        (height / 2) * Math.abs(Math.sin(fv.group.rotation.x)) +
+        frameDepth / 2 +
+        8;
+      const frameShadowZ = Math.min(-2, frameZ - frameBackZ);
+      const framePersp = (camera.position.z - frameShadowZ) / Math.max(1, camera.position.z);
+      const frameShadowX = worldX + 8 - fv.currentTiltX * 8;
+      const frameShadowY = worldY - 12 - lift * 16 - fv.currentTiltY * 6;
+      fv.shadow.position.set(frameShadowX * framePersp, frameShadowY * framePersp, frameShadowZ);
+      fv.shadow.scale.set(
+        width * (1.22 + lift * 0.08) * facing * framePersp,
+        height * (1.22 + lift * 0.05) * framePersp,
+        1
       );
-      fv.shadow.scale.set(width * (1.16 + lift * 0.08) * facing, height * (1.16 + lift * 0.05), 1);
       fv.shadowMat.opacity = (dark ? 0.58 : 0.28) * (1 - lift * 0.25);
 
       // Keep render loop alive while a visible film is actively playing
