@@ -1,9 +1,11 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import cardImage from "$lib/assets/card/card-image.png?enhanced";
+  import cardImage from "$lib/assets/card/card-image.png?w=320;512;650&enhanced";
+  import cardImageLqip from "$lib/assets/card/card-image.png?w=24&format=webp&quality=40&blur=0.6&inline";
   import { cardIntro, introPending } from "$lib/card-intro";
   import { clickGuard } from "$lib/click-guard";
   import { m } from "$lib/paraglide/messages.js";
+  import { placeholderImage } from "$lib/placeholder";
   import { swipe } from "$lib/swipe";
   import { motion, requestOrientationPermission, tilt } from "$lib/tilt.svelte";
   import Button from "./Button.svelte";
@@ -68,6 +70,7 @@
 
   // Fly-in intro, once per page load (SSR always renders it, so it starts with the first paint)
   const intro = introPending();
+  const cardPlaceholderStyle = `background-image: ${placeholderImage(cardImageLqip, cardImage.img.w, cardImage.img.h)}`;
 </script>
 
 <div
@@ -88,6 +91,8 @@
           src={cardImage}
           alt={m["card.artwork_alt"]()}
           class="card-art"
+          sizes="256px"
+          style={cardPlaceholderStyle}
           loading="eager"
           fetchpriority="high"
           decoding="async"
@@ -195,7 +200,7 @@
     --edge: #e2dacb;
     --edge-lit: #ece6da;
     --edge-shade: #cfc6b5;
-    --paper-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .29 0 0 0 0 .2 .5 0 0 0 -.22'/%3E%3C/filter%3E%3Cfilter id='f' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.18 .7' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .7 -.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    --paper-texture: url("$lib/assets/textures/paper.webp");
 
     position: relative;
     container-type: inline-size;
@@ -296,20 +301,32 @@
     --edge-shade: #b9b09f;
   }
 
-  /* A filled, blurred shape (an outer box-shadow leaves a pale hole that showed mid-flip).
-     It does not flip; it narrows with the card's projection (|cos| of the angle) and moves with
-     the tilt, via transform only */
+  /* A filled, soft radial-gradient shadow (an outer box-shadow leaves a pale hole mid-flip, and
+     CSS filter: blur() forces repaints). It does not flip; it narrows with the card's projection
+     (|cos| of the angle) and moves with the tilt, via compositor-only transform and opacity */
   .card-shadow {
     position: absolute;
-    inset: calc(6% + 0.75rem) calc(4% + 0.75rem);
-    background: var(--card-shadow-color);
-    filter: blur(1.25rem);
+    inset: calc(6% - 1.75rem) calc(4% - 1.75rem);
+    background:
+      radial-gradient(
+        ellipse 48% 48% at 50% 50%,
+        color-mix(in srgb, var(--card-shadow-color) 96%, transparent) 0%,
+        color-mix(in srgb, var(--card-shadow-color) 72%, transparent) 44%,
+        color-mix(in srgb, var(--card-shadow-color) 26%, transparent) 72%,
+        transparent 100%
+      ),
+      radial-gradient(
+        ellipse 50% 50% at 50% 50%,
+        color-mix(in srgb, var(--card-shadow-color) 34%, transparent) 0%,
+        color-mix(in srgb, var(--card-shadow-color) 12%, transparent) 66%,
+        transparent 100%
+      );
     transform: translate(
         calc(var(--tilt-nx, 0) * -0.75rem),
         calc(1.5rem + var(--tilt-ny, 0) * -0.5rem)
       )
       scaleX(max(cos(var(--card-angle)), calc(-1 * cos(var(--card-angle)))));
-    will-change: transform;
+    will-change: transform, opacity;
     pointer-events: none;
   }
 
@@ -380,6 +397,9 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
     user-select: none;
     -webkit-user-drag: none;
     -webkit-touch-callout: none;

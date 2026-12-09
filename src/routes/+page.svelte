@@ -1,14 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { page } from "$app/state";
   import type { Picture } from "vite-imagetools";
   import { GalleryImage, GalleryVideo } from "$lib/components";
   import BusinessCard from "$lib/components/BusinessCard.svelte";
-  import SpatialGallery from "$lib/components/SpatialGallery.svelte";
-  import { isWebGLAvailable } from "$lib/gallery/room-controller";
-  import type { GalleryItem } from "$lib/gallery/types";
   import { m } from "$lib/paraglide/messages.js";
   import { baseLocale, getLocale, locales, type Locale } from "$lib/paraglide/runtime";
+  import { scrollThrow } from "$lib/scroll-throw";
   import { localizedUrl, ogLocales } from "$lib/seo";
   import paintingGlass from "$lib/assets/work/painting-glass.jpg?w=400;600;800;1200&enhanced";
   import paintingGlassLqip from "$lib/assets/work/painting-glass.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
@@ -23,91 +20,67 @@
   import printTable from "$lib/assets/work/print-table.jpg?w=400;600;800;1200&enhanced";
   import printTableLqip from "$lib/assets/work/print-table.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
   import filmHands from "$lib/assets/work/film-hands.mp4";
+  import filmHandsMobile from "$lib/assets/work/film-hands-720p.mp4";
   import filmHandsPoster from "$lib/assets/work/film-hands-poster.jpg?w=1280&quality=70&format=webp";
   import filmHandsLqip from "$lib/assets/work/film-hands-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmKiss from "$lib/assets/work/film-kiss.mp4";
+  import filmKissMobile from "$lib/assets/work/film-kiss-720p.mp4";
   import filmKissPoster from "$lib/assets/work/film-kiss-poster.jpg?w=1280&quality=70&format=webp";
   import filmKissLqip from "$lib/assets/work/film-kiss-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmWhale from "$lib/assets/work/film-whale.mp4";
+  import filmWhaleMobile from "$lib/assets/work/film-whale-720p.mp4";
   import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg?w=1280&quality=70&format=webp";
   import filmWhaleLqip from "$lib/assets/work/film-whale-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
 
-  type Artwork = { id: string; src: Picture; placeholder: string; alt: string; title?: string };
+  type Artwork = { src: Picture; placeholder: string; alt: string; title?: string };
   type Film = {
-    id: string;
     src: string;
+    mobileSrc: string;
     poster: string;
     placeholder: string;
     label: string;
     title?: string;
   };
 
-  const untitled = m["work.untitled"]();
-
   // Titles are artwork names (not translated), shown on a sticker on the back of each frame
-  // ("Untitled" otherwise).
+  // ("Untitled" otherwise). The first picture hangs beneath the business card
+  const heroPainting: Artwork = {
+    src: paintingGlass,
+    placeholder: paintingGlassLqip,
+    alt: m["work.glass_alt"]()
+  };
+
   const paintings: Artwork[] = [
-    {
-      id: "painting-glass",
-      src: paintingGlass,
-      placeholder: paintingGlassLqip,
-      alt: m["work.glass_alt"]()
-    },
-    {
-      id: "painting-yellow",
-      src: paintingYellow,
-      placeholder: paintingYellowLqip,
-      alt: m["work.yellow_alt"]()
-    },
-    {
-      id: "painting-spoon",
-      src: paintingSpoon,
-      placeholder: paintingSpoonLqip,
-      alt: m["work.spoon_alt"]()
-    }
+    { src: paintingYellow, placeholder: paintingYellowLqip, alt: m["work.yellow_alt"]() },
+    { src: paintingSpoon, placeholder: paintingSpoonLqip, alt: m["work.spoon_alt"]() }
   ];
 
   const prints: Artwork[] = [
-    {
-      id: "print-lettering",
-      src: printLettering,
-      placeholder: printLetteringLqip,
-      alt: m["work.lettering_alt"]()
-    },
-    {
-      id: "print-eye",
-      src: printEye,
-      placeholder: printEyeLqip,
-      alt: m["work.eye_alt"]()
-    },
-    {
-      id: "print-table",
-      src: printTable,
-      placeholder: printTableLqip,
-      alt: m["work.table_alt"]()
-    }
+    { src: printLettering, placeholder: printLetteringLqip, alt: m["work.lettering_alt"]() },
+    { src: printEye, placeholder: printEyeLqip, alt: m["work.eye_alt"]() },
+    { src: printTable, placeholder: printTableLqip, alt: m["work.table_alt"]() }
   ];
 
   const films: Film[] = [
     {
-      id: "film-hands",
       src: filmHands,
+      mobileSrc: filmHandsMobile,
       poster: filmHandsPoster,
       placeholder: filmHandsLqip,
       label: m["work.hands_label"](),
       title: "Hände"
     },
     {
-      id: "film-kiss",
       src: filmKiss,
+      mobileSrc: filmKissMobile,
       poster: filmKissPoster,
       placeholder: filmKissLqip,
       label: m["work.kiss_label"](),
       title: "Kuss"
     },
     {
-      id: "film-whale",
       src: filmWhale,
+      mobileSrc: filmWhaleMobile,
       poster: filmWhalePoster,
       placeholder: filmWhaleLqip,
       label: m["work.whale_label"](),
@@ -115,87 +88,45 @@
     }
   ];
 
-  const galleryItems: GalleryItem[] = [
-    ...paintings.map((art, i) => ({
-      id: art.id,
-      kind: "painting" as const,
-      bay: 0 as const,
-      title: art.title ?? untitled,
-      alt: art.alt,
-      seed: i,
-      aspect: art.src.img.w / art.src.img.h,
-      picture: art.src,
-      placeholder: art.placeholder
-    })),
-    ...prints.map((art, i) => ({
-      id: art.id,
-      kind: "print" as const,
-      bay: 1 as const,
-      title: art.title ?? untitled,
-      alt: art.alt,
-      seed: paintings.length + i,
-      aspect: art.src.img.w / art.src.img.h,
-      picture: art.src,
-      placeholder: art.placeholder
-    })),
-    ...films.map((film, i) => ({
-      id: film.id,
-      kind: "film" as const,
-      bay: 2 as const,
-      title: film.title ?? untitled,
-      alt: film.label,
-      seed: paintings.length + prints.length + i,
-      aspect: 16 / 9,
-      videoSrc: film.src,
-      posterSrc: film.poster,
-      placeholder: film.placeholder
-    }))
-  ];
-
+  /**
+   * Same-size frames within a group: the mat window takes the narrowest artwork's aspect ratio,
+   * so wider pieces get a little more mat above and below. Groups whose ratios differ by more
+   * than 10% keep frames cut to each piece (a wide mat band would look wrong).
+   */
   function frameRatio(artworks: Artwork[]) {
     const ratios = artworks.map(({ src }) => src.img.w / src.img.h);
     const narrowest = Math.min(...ratios);
     return Math.max(...ratios) / narrowest <= 1.1 ? String(narrowest) : undefined;
   }
 
-  const paintingRatio = frameRatio(paintings);
+  // The first picture (beneath the card) hangs as one of the paintings: same frame size
+  const paintingRatio = frameRatio([heroPainting, ...paintings]);
+  // Aspect ratio of the first picture's mat window (the shared one, or the picture's own), from
+  // which the hero works out the frame's height
+  const heroWindowRatio = paintingRatio ?? String(heroPainting.src.img.w / heroPainting.src.img.h);
+
+  // Position of each piece on the page, top to bottom: seeds its back's sticker placement
+  const paintingSeed = (i: number) => 1 + i;
+  const printSeed = (i: number) => 1 + paintings.length + i;
+  const filmSeed = (i: number) => 1 + paintings.length + prints.length + i;
   const printRatio = frameRatio(prints);
 
+  // Rendered artwork width inside frame + mat (≈ 83% of the column): paintings (and the hero
+  // frame, sized like them) two columns from 640px, prints three from 1000px (two otherwise), one
+  // column (max 26rem) on phones. These only pick a candidate: the generated widths come from the
+  // `w=` in the `?enhanced` imports (enhanced-img can't see `sizes` through a component prop)
+  const untitled = m["work.untitled"]();
   const paintingSizes = "(min-width: 1120px) 392px, (min-width: 640px) 36vw, 80vw";
   const printSizes =
     "(min-width: 1120px) 252px, (min-width: 1000px) 24vw, (min-width: 640px) 36vw, 80vw";
 
   const locale = getLocale();
   const name = m["site.name"]();
-  const email = m["site.email"]();
-  const instagramHandle = m["site.instagram_handle"]();
-  const paypalHandle = m["site.paypal_handle"]();
   const description = m["card.meta_description"]({ name });
 
   const origin = $derived(page.data.origin ?? page.url.origin);
   const urlFor = (target: Locale) => localizedUrl(origin, "/", target);
   const canonical = $derived(urlFor(locale));
-
-  // Progressive enhancement: SSR renders the static HTML fallback; on mount, upgrade to the
-  // full-viewport Three.js WebGL spatial gallery room when WebGL is available and reduced motion
-  // is not requested. Falls back cleanly on webglcontextlost or reduced-motion toggle.
-  let webglReady = $state(false);
-  let contextLost = $state(false);
-  let reducedMotion = $state(false);
-
-  const useSpatialRoom = $derived(webglReady && !contextLost && !reducedMotion);
-
-  onMount(() => {
-    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    reducedMotion = mql.matches;
-    webglReady = isWebGLAvailable();
-
-    const onMotionChange = (event: MediaQueryListEvent) => {
-      reducedMotion = event.matches;
-    };
-    mql.addEventListener("change", onMotionChange);
-    return () => mql.removeEventListener("change", onMotionChange);
-  });
 </script>
 
 <svelte:head>
@@ -218,125 +149,322 @@
   {/each}
 </svelte:head>
 
-{#if useSpatialRoom}
-  <SpatialGallery items={galleryItems} onContextLost={() => (contextLost = true)} />
-{:else}
-  <!-- Static HTML fallback (SSR, non-WebGL, webglcontextlost, or prefers-reduced-motion: reduce) -->
-  <div class="fallback-landing">
-    <main>
-      <h1 class="visually-hidden">{name}</h1>
+<div class="landing">
+  <main>
+    <!-- The name is printed on the back, which turns inert whenever the artwork is shown -->
+    <h1 class="visually-hidden">{name}</h1>
 
-      <section class="fallback-hero" id="contact">
-        <div class="fallback-card-wrap">
+    <!-- Scrolling throws the card out the way it flew in, while the first picture scrolls up
+         beneath it -->
+    <div class="hero" id="contact" {@attach scrollThrow()}>
+      <div class="hero-view">
+        <div class="card-throw">
           <BusinessCard />
+        </div>
+      </div>
+
+      <!-- `/#work` (the old /work URL redirects here) lands with the frame centred on screen -->
+      <div class="hero-frame-view" id="work" style:--hero-window-ratio={heroWindowRatio}>
+        <div class="hero-frame" style:--frame-ratio={paintingRatio}>
+          <GalleryImage
+            src={heroPainting.src}
+            placeholder={heroPainting.placeholder}
+            alt={heroPainting.alt}
+            backLabel={heroPainting.title ?? untitled}
+            sizes={paintingSizes}
+            loading="eager"
+            seed={0}
+            pictureFrame
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="gallery">
+      <section aria-labelledby="pictures-heading">
+        <h2 id="pictures-heading" class="visually-hidden">{m["work.pictures_heading"]()}</h2>
+
+        <div class="paintings" style:--frame-ratio={paintingRatio}>
+          {#each paintings as artwork, i (artwork.src)}
+            <GalleryImage
+              src={artwork.src}
+              placeholder={artwork.placeholder}
+              alt={artwork.alt}
+              backLabel={artwork.title ?? untitled}
+              sizes={paintingSizes}
+              seed={paintingSeed(i)}
+              pictureFrame
+            />
+          {/each}
+        </div>
+
+        <div class="prints" style:--frame-ratio={printRatio}>
+          {#each prints as artwork, i (artwork.src)}
+            <GalleryImage
+              src={artwork.src}
+              placeholder={artwork.placeholder}
+              alt={artwork.alt}
+              backLabel={artwork.title ?? untitled}
+              sizes={printSizes}
+              seed={printSeed(i)}
+              pictureFrame
+            />
+          {/each}
         </div>
       </section>
 
-      <div class="fallback-gallery" id="work">
-        <section aria-labelledby="pictures-heading">
-          <h2 id="pictures-heading" class="visually-hidden">{m["work.pictures_heading"]()}</h2>
+      <section aria-labelledby="films-heading">
+        <h2 id="films-heading" class="visually-hidden">{m["work.films_heading"]()}</h2>
 
-          <div class="paintings" style:--frame-ratio={paintingRatio}>
-            {#each paintings as artwork, i (artwork.id)}
-              <GalleryImage
-                src={artwork.src}
-                placeholder={artwork.placeholder}
-                alt={artwork.alt}
-                backLabel={artwork.title ?? untitled}
-                sizes={paintingSizes}
-                loading={i === 0 ? "eager" : "lazy"}
-                seed={i}
-                pictureFrame
-              />
-            {/each}
-          </div>
-
-          <div class="prints" style:--frame-ratio={printRatio}>
-            {#each prints as artwork, i (artwork.id)}
-              <GalleryImage
-                src={artwork.src}
-                placeholder={artwork.placeholder}
-                alt={artwork.alt}
-                backLabel={artwork.title ?? untitled}
-                sizes={printSizes}
-                seed={paintings.length + i}
-                pictureFrame
-              />
-            {/each}
-          </div>
-        </section>
-
-        <section aria-labelledby="films-heading">
-          <h2 id="films-heading" class="visually-hidden">{m["work.films_heading"]()}</h2>
-
-          <div class="films">
-            {#each films as film, i (film.id)}
-              <GalleryVideo
-                src={film.src}
-                poster={film.poster}
-                placeholder={film.placeholder}
-                ariaLabel={film.label}
-                backLabel={film.title ?? untitled}
-                seed={paintings.length + prints.length + i}
-                width={1920}
-                height={1080}
-                pictureFrame
-              />
-            {/each}
-          </div>
-        </section>
-      </div>
-    </main>
-
-    <footer class="fallback-footer">
-      <div class="fallback-footer-inner">
-        <span class="fallback-artist">{name}</span>
-        <nav class="fallback-links" aria-label={m["gallery.contact_links"]()}>
-          <a href="mailto:{email}">{m["card.email_label"]()}</a>
-          <a
-            href="https://www.instagram.com/{instagramHandle}/"
-            target="_blank"
-            rel="noopener noreferrer">@{instagramHandle}</a
-          >
-          <a href="https://www.paypal.me/{paypalHandle}" target="_blank" rel="noopener noreferrer"
-            >paypal.me/{paypalHandle}</a
-          >
-        </nav>
-      </div>
-    </footer>
-  </div>
-{/if}
+        <div class="films">
+          {#each films as film, i (film.src)}
+            <GalleryVideo
+              src={film.src}
+              mobileSrc={film.mobileSrc}
+              poster={film.poster}
+              placeholder={film.placeholder}
+              ariaLabel={film.label}
+              backLabel={film.title ?? untitled}
+              seed={filmSeed(i)}
+              width={1920}
+              height={1080}
+              pictureFrame
+            />
+          {/each}
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
 
 <style>
-  .fallback-landing {
+  .landing {
+    /* Block padding of the hero view plus some air; keeps the card within one screen */
     --card-reserved: 5rem;
     --gallery-pad: clamp(1.25rem, 4vw, 3rem);
+    /* Gaps of the gallery; the hero frame is sized from the column gap and hangs one row gap
+       above the first paintings */
     --gap-row: clamp(4rem, 9vw, 7rem);
     --gap-col: clamp(2rem, 6vw, 5rem);
+
+    /* Tilted / thrown card edges must never cause sideways scrolling (clip, unlike hidden,
+       does not create a scroll container, so the sticky hero keeps working) */
     overflow-x: clip;
+    position: relative;
+    /* Contains the last section's bottom margin, which would otherwise collapse through and leave
+       a strip of page below the wall layer */
     display: flow-root;
   }
 
-  .fallback-hero {
-    min-height: 70svh;
+  /* The landing page's own wall (instead of the layout's `body::before`): it scrolls with the
+     page, so every frame stays nailed to its spot, and it can reach past the page edges (clipped
+     sideways by `.landing`; overflow above the page is never scrollable), which the zoom below
+     needs while it is scaled down. Same texture tokens as the layout's layer */
+  :global(body:has(.landing)::before) {
+    display: none;
+  }
+
+  .landing::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -100vh;
+    top: -100svh;
+    right: -25%;
+    bottom: 0;
+    left: -25%;
+    pointer-events: none;
+    background-image: var(--wall-texture);
+    background-repeat: repeat;
+    background-size: 420px 420px;
+    opacity: var(--wall-grain-opacity);
+    mix-blend-mode: var(--wall-grain-blend);
+    /* The first painting's centre (its view spans 100–200svh of the page, plus the 100svh this
+       layer reaches above it), so wall and painting zoom about the same point */
+    transform-origin: 50% 250vh;
+    transform-origin: 50% 250svh;
+  }
+
+  /* Hero, static layout (reduced motion): the card fills the first screen, the framed first
+     picture follows beneath it in the normal flow */
+  .hero-view,
+  .hero-frame-view {
     display: grid;
     place-items: center;
-    padding: var(--space-lg) clamp(1rem, 4vw, 2rem);
   }
 
-  .fallback-card-wrap {
-    width: 100%;
+  .hero-view {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: var(--space-md) clamp(1rem, 4vw, 2rem);
+  }
+
+  /* The gallery's content box, so the frame can take a painting column's width; one row gap
+     beneath it, like between any two rows of the gallery */
+  .hero-frame-view {
+    --fit-screen: max(14rem, calc((100svh - var(--card-reserved)) * 0.7));
+    max-width: var(--max-width-gallery);
+    margin-inline: auto;
+    padding: var(--space-md) var(--gallery-pad) var(--gap-row);
+  }
+
+  /* Full width: the card is an inline-size container (no intrinsic width), so a shrink-to-fit
+     wrapper would collapse it */
+  .card-throw {
     display: flex;
     justify-content: center;
+    width: 100%;
   }
 
-  .fallback-gallery {
+  /* Exactly as large as the paintings that follow (one column, same frame ratio; clearly larger
+     than the card), unless that would not fit one screen */
+  .hero-frame {
+    width: min(100%, 26rem, var(--fit-screen));
+  }
+
+  @media (min-width: 640px) {
+    .hero-frame {
+      width: min((100% - var(--gap-col)) / 2, var(--fit-screen));
+    }
+  }
+
+  /* Scrubbed layout: the card's view sticks for one screen of scrolling, during which the card
+     is thrown up and off (the inverse of its fly-in) and shrinks away into the room, while the
+     frame's view scrolls up beneath it like the rest of the page and we walk up to the wall (wall
+     and first painting zoom in together). At the end of that screen the frame is centred (where
+     `/#work` lands) at natural scale, then everything scrolls on */
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-view {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      height: 100vh;
+      height: 100svh;
+      /* The view covers the frame scrolling up beneath it: only the card takes pointer input */
+      pointer-events: none;
+    }
+
+    .card-throw > :global(*) {
+      pointer-events: auto;
+    }
+
+    /* Centred on screen once its view reaches the top (the end of the hero, where `/#work`
+       lands, and the zoom's origin, 150svh down the page): half a screen above the frame's centre,
+       but only the row gap beneath it (a full screen would leave a large hole above the gallery).
+       That needs the frame's height, worked out from the same sizes the frame uses: its width
+       (as .hero-frame; padding percentages resolve against the hero's width, so --content is the
+       view's content box), the moulding and mat (GalleryFigure: 1.6cqi / 7cqi of that width,
+       mat 1.15× at the bottom) and the mat window's aspect ratio */
+    .hero-frame-view {
+      --content: calc(min(var(--max-width-gallery), 100%) - 2 * var(--gallery-pad));
+      --hero-w: min(var(--content), 26rem, var(--fit-screen));
+      --hero-b: clamp(4px, var(--hero-w) * 0.016, 9px);
+      --hero-m: clamp(14px, var(--hero-w) * 0.07, 40px);
+      --hero-h: calc(
+        2 * var(--hero-b) + 2.15 * var(--hero-m) +
+          (var(--hero-w) - 2 * var(--hero-b) - 2 * var(--hero-m)) / var(--hero-window-ratio)
+      );
+      padding-top: calc(50vh - var(--hero-h) / 2);
+      padding-top: calc(50svh - var(--hero-h) / 2);
+    }
+
+    @media (min-width: 640px) {
+      .hero-frame-view {
+        --hero-w: min((var(--content) - var(--gap-col)) / 2, var(--fit-screen));
+      }
+    }
+
+    /* Keyframes of the animated properties themselves (not a progress custom property), so the
+       compositor can run them in step with scrolling instead of restyling the card every frame.
+       Names are global and share the `hero-` prefix, which scroll-throw.ts looks for */
+    .card-throw {
+      animation:
+        hero-card-throw linear both,
+        hero-card-recede linear both;
+    }
+
+    /* The `animation` shorthand resets the timeline and range, so they come after it. The
+       approach zoom only exists here: its start (71%) is not a resting state, so a paused
+       fallback would leave wall and painting small until a script scrubs them */
+    @supports (animation-timeline: scroll()) {
+      .landing::before,
+      .hero-frame {
+        animation: hero-approach linear both;
+      }
+
+      .card-throw,
+      .landing::before,
+      .hero-frame {
+        animation-timeline: scroll(root);
+        animation-range: 0 100svh;
+      }
+    }
+
+    /* Elsewhere scroll-throw.ts scrubs the paused throw (1s = the whole screen of scrolling);
+       without JavaScript the card stays at rest and the frame still scrolls into view. There is
+       no zoom: the wall scrolls with the page at natural scale */
+    @supports not (animation-timeline: scroll()) {
+      .card-throw {
+        animation-duration: 1s;
+        animation-play-state: paused;
+      }
+    }
+  }
+
+  /* Thrown up and off like a throw (ease-in), tilting the way it flew in (`card-drop`). It
+     lingers, shrunk, above the painting rising beneath it and has left the screen at 85%, so the
+     frame rises alone into the centre for the rest. Half the view plus the card's own height
+     clears the top whatever the card's scale */
+  @keyframes -global-hero-card-throw {
+    from {
+      translate: 0 0;
+      rotate: 0deg;
+      animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
+    }
+
+    85%,
+    to {
+      translate: 0 calc(-50vh - 100%);
+      rotate: -7deg;
+    }
+  }
+
+  /* ... shrinking steadily as it goes, as if thrown away into the room, so mid-scroll a small card
+     hangs above the large painting rising beneath it */
+  @keyframes -global-hero-card-recede {
+    from {
+      scale: 1;
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    85%,
+    to {
+      scale: 0.55;
+    }
+  }
+
+  /* Meanwhile we walk up to the wall: the wall and the rising first painting grow together about
+     the painting's centre (each point of the frame stays on its spot of the wall), ending at
+     natural scale, where the rest of the page hangs */
+  @keyframes -global-hero-approach {
+    from {
+      scale: calc(1 / 1.4);
+      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+    }
+
+    to {
+      scale: 1;
+    }
+  }
+
+  .gallery {
     max-width: var(--max-width-gallery);
     margin: 0 auto;
+    /* The hero's frame view already leaves a row gap beneath the frame */
     padding: 0 var(--gallery-pad);
   }
 
-  .fallback-gallery section {
+  section {
     margin-bottom: clamp(4.5rem, 11vw, 8rem);
   }
 
@@ -353,6 +481,7 @@
     margin-bottom: var(--gap-row);
   }
 
+  /* Prints hang closer together, with the wider mats works on paper usually get */
   .prints {
     --gap-col: clamp(2rem, 4.5vw, 3.5rem);
     --frame-mat: clamp(16px, 9.5cqi, 44px);
@@ -372,51 +501,6 @@
     margin: 0 auto;
   }
 
-  .fallback-footer {
-    border-top: 1px solid var(--border-color);
-    background-color: var(--surface-color);
-  }
-
-  .fallback-footer-inner {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 1.25rem clamp(1rem, 4vw, 3.5rem);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.5rem;
-  }
-
-  .fallback-artist {
-    font-family: var(--font-serif);
-    font-size: 0.875rem;
-    color: var(--text-color);
-  }
-
-  .fallback-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    color: var(--muted-color);
-  }
-
-  .fallback-links a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .fallback-links a:hover {
-    color: var(--text-color);
-  }
-
-  .fallback-links a:focus-visible {
-    outline: 2px solid var(--accent-color);
-    outline-offset: 3px;
-  }
-
   .visually-hidden {
     position: absolute;
     width: 1px;
@@ -426,6 +510,7 @@
     white-space: nowrap;
   }
 
+  /* Paintings in pairs; prints in pairs with the third centred beneath */
   @media (min-width: 640px) {
     .paintings > :global(*),
     .prints > :global(*) {
