@@ -166,6 +166,7 @@
                   [
                     "NODE_ENV=production"
                     "ORIGIN=https://${cfg.domain}"
+                    "ADDRESS_HEADER=x-real-ip"
                   ]
                   ++ lib.optionals (cfg.port != null) [
                     "PORT=${toString cfg.port}"
