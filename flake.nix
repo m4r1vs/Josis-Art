@@ -176,8 +176,9 @@
               }
               // lib.optionalAttrs cfg.socket {
                 RuntimeDirectory = "homepage-server";
-                RuntimeDirectoryMode = "0755";
-                UMask = "0000";
+                RuntimeDirectoryMode = "0750";
+                UMask = "0007";
+                Group = config.services.nginx.group;
               };
           };
           services.nginx = {
