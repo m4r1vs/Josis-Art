@@ -29,7 +29,13 @@
   import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg?w=1280&quality=70&format=webp";
   import filmWhaleLqip from "$lib/assets/work/film-whale-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
 
-  type Artwork = { src: Picture; placeholder: string; alt: string; title?: string };
+  type Artwork = {
+    src: Picture;
+    placeholder: string;
+    alt: string;
+    itemLabel?: string;
+    title?: string;
+  };
   type Film = { src: string; poster: string; placeholder: string; label: string; title?: string };
 
   // Titles are artwork names (not translated), shown on a sticker on the back of each frame
@@ -37,18 +43,44 @@
   const heroPainting: Artwork = {
     src: paintingGlass,
     placeholder: paintingGlassLqip,
-    alt: m["work.glass_alt"]()
+    alt: m["work.glass_alt"](),
+    itemLabel: m["work.glass_item_label"]()
   };
 
   const paintings: Artwork[] = [
-    { src: paintingYellow, placeholder: paintingYellowLqip, alt: m["work.yellow_alt"]() },
-    { src: paintingSpoon, placeholder: paintingSpoonLqip, alt: m["work.spoon_alt"]() }
+    {
+      src: paintingYellow,
+      placeholder: paintingYellowLqip,
+      alt: m["work.yellow_alt"](),
+      itemLabel: m["work.yellow_item_label"]()
+    },
+    {
+      src: paintingSpoon,
+      placeholder: paintingSpoonLqip,
+      alt: m["work.spoon_alt"](),
+      itemLabel: m["work.spoon_item_label"]()
+    }
   ];
 
   const prints: Artwork[] = [
-    { src: printLettering, placeholder: printLetteringLqip, alt: m["work.lettering_alt"]() },
-    { src: printEye, placeholder: printEyeLqip, alt: m["work.eye_alt"]() },
-    { src: printTable, placeholder: printTableLqip, alt: m["work.table_alt"]() }
+    {
+      src: printLettering,
+      placeholder: printLetteringLqip,
+      alt: m["work.lettering_alt"](),
+      itemLabel: m["work.lettering_item_label"]()
+    },
+    {
+      src: printEye,
+      placeholder: printEyeLqip,
+      alt: m["work.eye_alt"](),
+      itemLabel: m["work.eye_item_label"]()
+    },
+    {
+      src: printTable,
+      placeholder: printTableLqip,
+      alt: m["work.table_alt"](),
+      itemLabel: m["work.table_item_label"]()
+    }
   ];
 
   const films: Film[] = [
@@ -158,6 +190,7 @@
             placeholder={heroPainting.placeholder}
             alt={heroPainting.alt}
             backLabel={heroPainting.title ?? untitled}
+            itemLabel={heroPainting.title ?? heroPainting.itemLabel}
             sizes={paintingSizes}
             loading="eager"
             seed={0}
@@ -178,6 +211,7 @@
               placeholder={artwork.placeholder}
               alt={artwork.alt}
               backLabel={artwork.title ?? untitled}
+              itemLabel={artwork.title ?? artwork.itemLabel}
               sizes={paintingSizes}
               seed={paintingSeed(i)}
               pictureFrame
@@ -192,6 +226,7 @@
               placeholder={artwork.placeholder}
               alt={artwork.alt}
               backLabel={artwork.title ?? untitled}
+              itemLabel={artwork.title ?? artwork.itemLabel}
               sizes={printSizes}
               seed={printSeed(i)}
               pictureFrame

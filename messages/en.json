@@ -20,11 +20,17 @@
     "films_heading": "Films",
     "untitled": "Untitled",
     "glass_alt": "Abstract composition of grey, black and pink layers with yellow marks and a slender wine glass",
+    "glass_item_label": "Abstract composition with wine glass",
     "yellow_alt": "Abstract composition of layered yellow, ochre and violet textures with vertical stripes and faint circles",
+    "yellow_item_label": "Abstract composition in yellow, ochre and violet",
     "spoon_alt": "A silver spoon in front of a blurred green, teal and pink check pattern",
+    "spoon_item_label": "Silver spoon on check pattern",
     "lettering_alt": "Black-and-white print: wavy horizontal lines form the words “11 qm. Nichtraucherhaus mit 460 € kalt”",
+    "lettering_item_label": "Black-and-white print with wavy lettering",
     "eye_alt": "Black-and-white print: an eye peering out of flowing, wave-like lines",
+    "eye_item_label": "Black-and-white print of an eye",
     "table_alt": "Black-and-white print: a table laden with cups, glasses, a bottle and a plate of food",
+    "table_item_label": "Black-and-white print of a laden table",
     "hands_label": "Animated pencil drawing of hands",
     "kiss_label": "Animated pencil drawing of two faces kissing",
     "whale_label": "Animation: two whales swimming through green, light-streaked water"
@@ -73,12 +79,16 @@
   },
   "frame": {
     "turn_over": "Turn over",
-    "turn_back": "Turn back"
+    "turn_over_item": "Turn over: {item}",
+    "turn_back": "Turn back",
+    "turn_back_item": "Turn back: {item}"
   },
   "video": {
     "default_label": "Gallery video installation",
     "play": "Play",
-    "pause": "Pause"
+    "play_item": "Play: {item}",
+    "pause": "Pause",
+    "pause_item": "Pause: {item}"
   },
   "nav": {
     "language": "Language"

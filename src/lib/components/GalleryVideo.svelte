@@ -21,6 +21,8 @@
     pictureFrame?: boolean;
     /** Name on a sticker on the back of the picture frame; makes it turnable (with `pictureFrame`) */
     backLabel?: string;
+    /** Optional accessible identifier of the film for frame and playback controls */
+    itemLabel?: string;
     /** Position on the page: seeds the slightly random placement of the back's sticker */
     seed?: number;
     /** Intrinsic video width (reserves layout space before metadata loads) */
@@ -40,6 +42,7 @@
     framed = false,
     pictureFrame = false,
     backLabel,
+    itemLabel,
     seed,
     width,
     height,
@@ -49,6 +52,16 @@
   let video: HTMLVideoElement;
   let paused = $state(true);
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
+  const controlTarget = $derived(
+    itemLabel?.trim() || backLabel?.trim() || infoText?.trim() || ariaLabel?.trim() || undefined
+  );
+  const playbackAriaLabel = $derived(
+    controlTarget
+      ? paused
+        ? m["video.play_item"]({ item: controlTarget })
+        : m["video.pause_item"]({ item: controlTarget })
+      : undefined
+  );
 
   // Set once the visitor pauses by hand; scrolling back into view then won't restart the loop
   let pausedByVisitor = false;
@@ -79,14 +92,25 @@
 </script>
 
 {#snippet placardButton()}
-  <button type="button" class="playback-toggle" onclick={togglePlayback}>
+  <button
+    type="button"
+    class="playback-toggle"
+    aria-label={playbackAriaLabel}
+    onclick={togglePlayback}
+  >
     {paused ? m["video.play"]() : m["video.pause"]()}
   </button>
 {/snippet}
 
 <!-- A push button with an embossed label and a status light, on the television's back -->
 {#snippet casingButton()}
-  <button type="button" class="tv-button" class:is-playing={!paused} onclick={togglePlayback}>
+  <button
+    type="button"
+    class="tv-button"
+    class:is-playing={!paused}
+    aria-label={playbackAriaLabel}
+    onclick={togglePlayback}
+  >
     <span class="tv-button-cap" aria-hidden="true"><span class="tv-button-icon"></span></span>
     <!-- Both words share one cell, so the button keeps the longer one's width when the action
          changes; the hidden one is left out of the accessible name -->
@@ -105,6 +129,7 @@
   {framed}
   {pictureFrame}
   {backLabel}
+  itemLabel={controlTarget}
   {seed}
   back="television"
   placardAction={turnable ? undefined : placardButton}
