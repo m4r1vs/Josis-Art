@@ -69,8 +69,16 @@
     return () => observer.disconnect();
   });
 
-  // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
+  // Turnable frames show a television's back with a synchronized push button on the casing
   const turnable = $derived(pictureFrame && backLabel !== undefined);
+  const controlTitle = $derived(infoText ?? backLabel);
+  const placardAriaLabel = $derived(
+    controlTitle
+      ? paused
+        ? m["video.play_named"]({ title: controlTitle })
+        : m["video.pause_named"]({ title: controlTitle })
+      : undefined
+  );
 
   function togglePlayback() {
     pausedByVisitor = !paused;
@@ -79,8 +87,37 @@
 </script>
 
 {#snippet placardButton()}
-  <button type="button" class="playback-toggle" onclick={togglePlayback}>
-    {paused ? m["video.play"]() : m["video.pause"]()}
+  <button
+    type="button"
+    class="playback-toggle"
+    aria-label={placardAriaLabel}
+    onclick={togglePlayback}
+  >
+    <span class="playback-icon" aria-hidden="true">
+      {#if paused}
+        <svg
+          width="8"
+          height="10"
+          viewBox="0 0 8 10"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <polygon points="1,0.5 7.5,5 1,9.5" fill="currentColor" />
+        </svg>
+      {:else}
+        <svg
+          width="8"
+          height="10"
+          viewBox="0 0 8 10"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect x="0.5" y="0.5" width="2" height="9" fill="currentColor" />
+          <rect x="5.5" y="0.5" width="2" height="9" fill="currentColor" />
+        </svg>
+      {/if}
+    </span>
+    <span class="playback-label">{paused ? m["video.play"]() : m["video.pause"]()}</span>
   </button>
 {/snippet}
 
@@ -107,7 +144,7 @@
   {backLabel}
   {seed}
   back="television"
-  placardAction={turnable ? undefined : placardButton}
+  placardAction={placardButton}
   backAction={turnable ? casingButton : undefined}
 >
   <video
@@ -136,18 +173,32 @@
   }
 
   .playback-toggle {
-    min-height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    margin-block: -0.5rem;
     padding: 0 0.25rem;
     border: none;
     background: none;
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted-color);
-    text-decoration: underline;
-    text-underline-offset: 3px;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .playback-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .playback-label {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   .playback-toggle:hover {
@@ -280,6 +331,14 @@
   }
 
   @media (forced-colors: active) {
+    .playback-toggle {
+      color: ButtonText;
+    }
+
+    .playback-toggle:focus-visible {
+      outline-color: Highlight;
+    }
+
     .tv-button {
       padding: 0.25rem 0.5rem;
       border: 1px solid ButtonText;

@@ -78,7 +78,9 @@
   "video": {
     "default_label": "Videoinstallation",
     "play": "Abspielen",
-    "pause": "Pause"
+    "pause": "Pause",
+    "play_named": "Abspielen: {title}",
+    "pause_named": "Pause: {title}"
   },
   "nav": {
     "language": "Sprache"
