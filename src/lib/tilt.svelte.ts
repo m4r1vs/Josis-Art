@@ -1,14 +1,16 @@
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
 /**
- * 3D tilt driven by device orientation, falling back to the pointer (mouse/pen hover, or touch
- * while a finger is down on the element).
+ * Unified 3D tilt controller driven by device orientation, falling back to pointer hover
+ * (mouse/pen across the viewport) and touch drag on any attached element (the business card
+ * or any visible gallery frame).
  *
- * The attachment only writes CSS custom properties onto its node; all visuals live in CSS:
- * - `--tilt-x` / `--tilt-y`: rotation in degrees, for `rotateX()` / `rotateY()`
- * - `--tilt-nx` / `--tilt-ny`: normalised direction (-1…1, right / down positive), e.g. for
- *   moving a shadow or sheen
+ * Writes CSS custom properties onto attached nodes for non-WebGL fallback (`--tilt-x`,
+ * `--tilt-y`, `--tilt-nx`, `--tilt-ny`) and exposes a shared readable `tiltState` so the
+ * Three.js WebGL exhibition scene can tilt both the business card and every visible gallery
+ * frame cohesively.
  */
 
 type Permission = "not-required" | "prompt" | "granted" | "denied";
@@ -19,6 +21,47 @@ type Permission = "not-required" | "prompt" | "granted" | "denied";
  * Stays `"not-required"` during SSR, so rendering depends on it only after hydration.
  */
 export const motion = $state<{ permission: Permission }>({ permission: "not-required" });
+
+export interface SharedTiltState {
+  /** Smoothed global tilt (-1…1, right / down positive) from orientation or viewport pointer */
+  x: number;
+  y: number;
+  /** True when a hardware orientation sensor is actively driving tilt */
+  orientationActive: boolean;
+  /** Last viewport pointer position (for per-frame relative tilt & sparkle) */
+  pointerX: number;
+  pointerY: number;
+  /** True when a mouse/pen pointer is currently inside the viewport */
+  pointerActive: boolean;
+  /** Active touch tilt on a specific element, if any */
+  touchNode: HTMLElement | null;
+  touchX: number;
+  touchY: number;
+}
+
+export const tiltState: SharedTiltState = {
+  x: 0,
+  y: 0,
+  orientationActive: false,
+  pointerX: 0,
+  pointerY: 0,
+  pointerActive: false,
+  touchNode: null,
+  touchX: 0,
+  touchY: 0
+};
+
+const listeners = new SvelteSet<() => void>();
+
+/** Subscribe to tilt changes (used by the WebGL render loop to wake from idle) */
+export function onTiltChange(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+function notifyTiltListeners() {
+  for (const cb of listeners) cb();
+}
 
 /** `requestPermission` is iOS-only and missing from the TS DOM types */
 type OrientationEventStatic = { requestPermission?: () => Promise<PermissionState> };
@@ -48,7 +91,7 @@ export async function requestOrientationPermission(): Promise<void> {
   }
 }
 
-/** Maximum card rotation in degrees */
+/** Maximum card rotation in degrees (for CSS fallback) */
 const MAX_TILT = 10;
 /** Device rotation (degrees away from neutral) that maps to the maximum tilt */
 const INPUT_RANGE = 25;
@@ -88,301 +131,341 @@ function screenAngle(): number {
   return ((angle % 360) + 360) % 360;
 }
 
-export function tilt(): Attachment<HTMLElement> {
+// --- Shared singleton sensor / pointer manager --------------------------------------------------
+
+interface AttachedEntry {
+  node: HTMLElement;
+  maxTilt: number;
+  writeCss: boolean;
+}
+
+const attachedNodes = new SvelteMap<HTMLElement, AttachedEntry>();
+let globalActive = false;
+let globalReducedMotion: MediaQueryList | null = null;
+
+const current = { x: 0, y: 0 };
+const target = { x: 0, y: 0 };
+let frame = 0;
+let lastFrameTime = 0;
+
+let neutral: { beta: number; gamma: number } | undefined;
+let lastReadingTime = 0;
+const SOURCE_RANK = { orientation: 3, absolute: 2, gravity: 1 } as const;
+let sourceRank = 0;
+let gravity: { x: number; y: number; z: number } | undefined;
+
+function writeCssToNodes() {
+  for (const entry of attachedNodes.values()) {
+    if (!entry.writeCss) continue;
+    const tx = tiltState.touchNode === entry.node ? tiltState.touchX : current.x;
+    const ty = tiltState.touchNode === entry.node ? tiltState.touchY : current.y;
+    entry.node.style.setProperty("--tilt-x", `${(-ty * entry.maxTilt).toFixed(3)}deg`);
+    entry.node.style.setProperty("--tilt-y", `${(tx * entry.maxTilt).toFixed(3)}deg`);
+    entry.node.style.setProperty("--tilt-nx", tx.toFixed(4));
+    entry.node.style.setProperty("--tilt-ny", ty.toFixed(4));
+  }
+}
+
+function step(time: number) {
+  const dt = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, 0.1) : 1 / 60;
+  lastFrameTime = time;
+  const k = 1 - Math.exp(-dt / EASE_TAU);
+  current.x += (target.x - current.x) * k;
+  current.y += (target.y - current.y) * k;
+
+  if (Math.abs(target.x - current.x) < SETTLE && Math.abs(target.y - current.y) < SETTLE) {
+    current.x = target.x;
+    current.y = target.y;
+    tiltState.x = current.x;
+    tiltState.y = current.y;
+    writeCssToNodes();
+    notifyTiltListeners();
+    frame = 0;
+    return;
+  }
+  tiltState.x = current.x;
+  tiltState.y = current.y;
+  writeCssToNodes();
+  notifyTiltListeners();
+  frame = requestAnimationFrame(step);
+}
+
+function setTarget(x: number, y: number) {
+  target.x = clamp(x);
+  target.y = clamp(y);
+  if (!frame) {
+    lastFrameTime = 0;
+    frame = requestAnimationFrame(step);
+  }
+}
+
+function onWindowPointerMove(event: PointerEvent) {
+  if (tiltState.orientationActive || event.pointerType === "touch") return;
+  tiltState.pointerX = event.clientX;
+  tiltState.pointerY = event.clientY;
+  tiltState.pointerActive = true;
+  const nx = (event.clientX - window.innerWidth / 2) / (window.innerWidth / 2);
+  const ny = (event.clientY - window.innerHeight / 2) / (window.innerHeight / 2);
+  setTarget(nx, ny);
+  notifyTiltListeners();
+}
+
+function onPointerExit(event: PointerEvent) {
+  if (tiltState.orientationActive || event.pointerType === "touch") return;
+  tiltState.pointerActive = false;
+  setTarget(0, 0);
+  notifyTiltListeners();
+}
+
+function onBlur() {
+  if (tiltState.orientationActive) return;
+  tiltState.pointerActive = false;
+  tiltState.touchNode = null;
+  tiltState.touchX = 0;
+  tiltState.touchY = 0;
+  setTarget(0, 0);
+  notifyTiltListeners();
+}
+
+function onOrientation(event: DeviceOrientationEvent) {
+  if (event.beta === null || event.gamma === null) return;
+  applyReading(SOURCE_RANK.orientation, event.beta, event.gamma, event.timeStamp);
+}
+
+function onAbsoluteOrientation(event: DeviceOrientationEvent) {
+  if (event.beta === null || event.gamma === null) return;
+  applyReading(SOURCE_RANK.absolute, event.beta, event.gamma, event.timeStamp);
+}
+
+function onMotion(event: DeviceMotionEvent) {
+  if (sourceRank > SOURCE_RANK.gravity) return;
+  const g = event.accelerationIncludingGravity;
+  if (!g || g.x === null || g.y === null || g.z === null) return;
+  gravity = gravity
+    ? {
+        x: gravity.x + 0.25 * (g.x - gravity.x),
+        y: gravity.y + 0.25 * (g.y - gravity.y),
+        z: gravity.z + 0.25 * (g.z - gravity.z)
+      }
+    : { x: g.x, y: g.y, z: g.z };
+  if (Math.hypot(gravity.x, gravity.y, gravity.z) < 1) return;
+  const toDeg = 180 / Math.PI;
+  const beta = Math.atan2(gravity.y, gravity.z) * toDeg;
+  const gamma = Math.atan2(-gravity.x, Math.hypot(gravity.y, gravity.z)) * toDeg;
+  applyReading(SOURCE_RANK.gravity, beta, gamma, event.timeStamp);
+}
+
+function applyReading(rank: number, beta: number, gamma: number, timeStamp: number) {
+  if (rank < sourceRank) return;
+  if (rank > sourceRank) {
+    sourceRank = rank;
+    neutral = undefined;
+    lastReadingTime = 0;
+  }
+
+  hasReading = true;
+  if (motion.permission === "prompt") motion.permission = "granted";
+  if (!tiltState.orientationActive) {
+    tiltState.orientationActive = true;
+    tiltState.touchNode = null;
+  }
+
+  const dt = lastReadingTime ? clamp((timeStamp - lastReadingTime) / 1000, 0, 0.1) : 0;
+  lastReadingTime = timeStamp;
+
+  if (!neutral) {
+    neutral = { beta, gamma };
+  } else {
+    const alpha = 1 - Math.exp(-dt / NEUTRAL_TAU);
+    neutral.beta = wrap180(neutral.beta + alpha * wrap180(beta - neutral.beta));
+    neutral.gamma = wrap180(neutral.gamma + alpha * wrap180(gamma - neutral.gamma));
+  }
+
+  const dBeta =
+    clamp(wrap180(beta - neutral.beta), -INPUT_RANGE, INPUT_RANGE) * gimbalWeight(gamma);
+  const dGamma =
+    clamp(wrap180(gamma - neutral.gamma), -INPUT_RANGE, INPUT_RANGE) * gimbalWeight(beta);
+
+  let sx: number;
+  let sy: number;
+  switch (screenAngle()) {
+    case 90:
+      [sx, sy] = [-dGamma, dBeta];
+      break;
+    case 180:
+      [sx, sy] = [-dBeta, -dGamma];
+      break;
+    case 270:
+      [sx, sy] = [dGamma, -dBeta];
+      break;
+    default:
+      [sx, sy] = [dBeta, dGamma];
+  }
+
+  let x = clamp(-sy / INPUT_RANGE);
+  let y = clamp(-sx / INPUT_RANGE);
+  if (Math.abs(x) < DEAD_ZONE && Math.abs(y) < DEAD_ZONE) x = y = 0;
+  if (Math.abs(x - target.x) > DEAD_ZONE || Math.abs(y - target.y) > DEAD_ZONE) {
+    setTarget(x, y);
+  }
+}
+
+function startGlobal() {
+  if (globalActive) return;
+  globalActive = true;
+
+  if (
+    typeof orientationEventStatic()?.requestPermission === "function" &&
+    isAppleTouchDevice() &&
+    !hasReading &&
+    motion.permission === "not-required"
+  ) {
+    motion.permission = "prompt";
+  }
+
+  window.addEventListener("deviceorientation", onOrientation);
+  window.addEventListener("deviceorientationabsolute", onAbsoluteOrientation);
+  window.addEventListener("devicemotion", onMotion);
+  window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
+  document.documentElement.addEventListener("pointerleave", onPointerExit);
+  window.addEventListener("blur", onBlur);
+}
+
+function stopGlobal() {
+  if (!globalActive) return;
+  globalActive = false;
+
+  if (motion.permission === "prompt") motion.permission = "not-required";
+
+  window.removeEventListener("deviceorientation", onOrientation);
+  window.removeEventListener("deviceorientationabsolute", onAbsoluteOrientation);
+  window.removeEventListener("devicemotion", onMotion);
+  window.removeEventListener("pointermove", onWindowPointerMove);
+  document.documentElement.removeEventListener("pointerleave", onPointerExit);
+  window.removeEventListener("blur", onBlur);
+
+  cancelAnimationFrame(frame);
+  frame = 0;
+  tiltState.orientationActive = false;
+  tiltState.pointerActive = false;
+  tiltState.touchNode = null;
+  tiltState.touchX = 0;
+  tiltState.touchY = 0;
+  neutral = undefined;
+  lastReadingTime = 0;
+  sourceRank = 0;
+  gravity = undefined;
+  current.x = current.y = target.x = target.y = 0;
+  tiltState.x = 0;
+  tiltState.y = 0;
+  writeCssToNodes();
+  notifyTiltListeners();
+}
+
+function syncGlobalLifecycle() {
+  if (attachedNodes.size === 0 || globalReducedMotion?.matches) {
+    stopGlobal();
+  } else {
+    startGlobal();
+  }
+}
+
+function onReducedMotionChange() {
+  syncGlobalLifecycle();
+}
+
+export interface TiltOptions {
+  /** Maximum CSS fallback tilt angle in degrees (default: 10) */
+  maxTilt?: number;
+  /** Whether to write CSS custom properties onto the element (default: true) */
+  writeCss?: boolean;
+}
+
+export function tilt(options: TiltOptions = {}): Attachment<HTMLElement> {
+  const maxTilt = options.maxTilt ?? MAX_TILT;
+  const writeCss = options.writeCss ?? true;
+
   return (node) => {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!globalReducedMotion) {
+      globalReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      globalReducedMotion.addEventListener("change", onReducedMotionChange);
+    }
 
-    // Normalised tilt state: x = right, y = down, both -1…1
-    const current = { x: 0, y: 0 };
-    const target = { x: 0, y: 0 };
-    let frame = 0;
-    let lastFrameTime = 0;
-
-    let orientationActive = false;
-    let neutral: { beta: number; gamma: number } | undefined;
-    let lastReadingTime = 0;
+    const entry: AttachedEntry = { node, maxTilt, writeCss };
+    attachedNodes.set(node, entry);
 
     let touchId: number | undefined;
-    let center: { x: number; y: number } | undefined;
 
-    function write() {
-      node.style.setProperty("--tilt-x", `${(-current.y * MAX_TILT).toFixed(3)}deg`);
-      node.style.setProperty("--tilt-y", `${(current.x * MAX_TILT).toFixed(3)}deg`);
-      node.style.setProperty("--tilt-nx", current.x.toFixed(4));
-      node.style.setProperty("--tilt-ny", current.y.toFixed(4));
-    }
-
-    function step(time: number) {
-      const dt = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, 0.1) : 1 / 60;
-      lastFrameTime = time;
-      const k = 1 - Math.exp(-dt / EASE_TAU);
-      current.x += (target.x - current.x) * k;
-      current.y += (target.y - current.y) * k;
-
-      if (Math.abs(target.x - current.x) < SETTLE && Math.abs(target.y - current.y) < SETTLE) {
-        current.x = target.x;
-        current.y = target.y;
-        write();
-        frame = 0;
-        return;
-      }
-      write();
-      frame = requestAnimationFrame(step);
-    }
-
-    function setTarget(x: number, y: number) {
-      target.x = clamp(x);
-      target.y = clamp(y);
-      if (!frame) {
-        lastFrameTime = 0;
-        frame = requestAnimationFrame(step);
-      }
-    }
-
-    function cardCenter() {
-      // Cached: the tilt transform does not move the centre; refreshed on resize/scroll
-      if (!center) {
-        const rect = node.getBoundingClientRect();
-        center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      }
-      return center;
-    }
-
-    const invalidateCenter = () => {
-      center = undefined;
-    };
-
-    // --- Mouse / pen: the whole viewport steers the card ---------------------------------------
-
-    function onWindowPointerMove(event: PointerEvent) {
-      if (orientationActive || event.pointerType === "touch") return;
-      const { x, y } = cardCenter();
-      setTarget(
-        (event.clientX - x) / (window.innerWidth / 2),
-        (event.clientY - y) / (window.innerHeight / 2)
-      );
-    }
-
-    function onPointerExit(event: PointerEvent) {
-      if (orientationActive || event.pointerType === "touch") return;
-      setTarget(0, 0);
-    }
-
-    function onBlur() {
-      if (orientationActive) return;
-      touchId = undefined;
-      setTarget(0, 0);
-    }
-
-    // --- Touch fallback: tilt towards the finger while it is down on the card -------------------
-
-    function touchTarget(event: PointerEvent) {
+    function updateTouchTarget(event: PointerEvent) {
       const rect = node.getBoundingClientRect();
-      setTarget(
-        (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2),
-        (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2)
-      );
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = clamp((event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2));
+      const ny = clamp((event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2));
+      tiltState.touchNode = node;
+      tiltState.touchX = nx;
+      tiltState.touchY = ny;
+      setTarget(nx, ny);
+      writeCssToNodes();
+      notifyTiltListeners();
     }
 
     function onTouchDown(event: PointerEvent) {
-      if (orientationActive || event.pointerType !== "touch" || touchId !== undefined) return;
+      if (
+        globalReducedMotion?.matches ||
+        tiltState.orientationActive ||
+        event.pointerType !== "touch" ||
+        touchId !== undefined
+      ) {
+        return;
+      }
       touchId = event.pointerId;
-      touchTarget(event);
+      updateTouchTarget(event);
     }
 
     function onTouchMove(event: PointerEvent) {
-      if (orientationActive || event.pointerId !== touchId) return;
-      touchTarget(event);
+      if (tiltState.orientationActive || event.pointerId !== touchId) return;
+      updateTouchTarget(event);
     }
 
     function onTouchEnd(event: PointerEvent) {
       if (event.pointerId !== touchId) return;
       touchId = undefined;
-      if (!orientationActive) setTarget(0, 0);
-    }
-
-    // --- Device orientation ---------------------------------------------------------------------
-
-    // Sensor sources, best first. Phones without a gyroscope send `deviceorientation` events
-    // with null values; they may still have `deviceorientationabsolute` (accelerometer +
-    // magnetometer), and every phone has an accelerometer, whose gravity vector gives the tilt
-    const SOURCE_RANK = { orientation: 3, absolute: 2, gravity: 1 } as const;
-    let sourceRank = 0;
-
-    function onOrientation(event: DeviceOrientationEvent) {
-      // Desktop Chrome fires a single event with null values when there is no sensor
-      if (event.beta === null || event.gamma === null) return;
-      applyReading(SOURCE_RANK.orientation, event.beta, event.gamma, event.timeStamp);
-    }
-
-    function onAbsoluteOrientation(event: DeviceOrientationEvent) {
-      if (event.beta === null || event.gamma === null) return;
-      applyReading(SOURCE_RANK.absolute, event.beta, event.gamma, event.timeStamp);
-    }
-
-    // Low-pass filtered gravity (accelerometer readings include hand jitter)
-    let gravity: { x: number; y: number; z: number } | undefined;
-
-    function onMotion(event: DeviceMotionEvent) {
-      if (sourceRank > SOURCE_RANK.gravity) return;
-      const g = event.accelerationIncludingGravity;
-      if (!g || g.x === null || g.y === null || g.z === null) return;
-      gravity = gravity
-        ? {
-            x: gravity.x + 0.25 * (g.x - gravity.x),
-            y: gravity.y + 0.25 * (g.y - gravity.y),
-            z: gravity.z + 0.25 * (g.z - gravity.z)
-          }
-        : { x: g.x, y: g.y, z: g.z };
-      if (Math.hypot(gravity.x, gravity.y, gravity.z) < 1) return; // free fall / bogus data
-      // Same conventions as deviceorientation: flat = 0/0, upright = beta 90, right edge down = +gamma
-      const toDeg = 180 / Math.PI;
-      const beta = Math.atan2(gravity.y, gravity.z) * toDeg;
-      const gamma = Math.atan2(-gravity.x, Math.hypot(gravity.y, gravity.z)) * toDeg;
-      applyReading(SOURCE_RANK.gravity, beta, gamma, event.timeStamp);
-    }
-
-    function applyReading(rank: number, beta: number, gamma: number, timeStamp: number) {
-      // A better source takes over for good; switching re-centres on its first reading
-      if (rank < sourceRank) return;
-      if (rank > sourceRank) {
-        sourceRank = rank;
-        neutral = undefined;
-        lastReadingTime = 0;
+      if (tiltState.touchNode === node) {
+        tiltState.touchNode = null;
+        tiltState.touchX = 0;
+        tiltState.touchY = 0;
       }
-
-      hasReading = true;
-      if (motion.permission === "prompt") motion.permission = "granted";
-      if (!orientationActive) {
-        orientationActive = true;
-        touchId = undefined;
-      }
-
-      const dt = lastReadingTime ? clamp((timeStamp - lastReadingTime) / 1000, 0, 0.1) : 0;
-      lastReadingTime = timeStamp;
-
-      if (!neutral) {
-        neutral = { beta, gamma };
-      } else {
-        // Wrapped deltas, so beta crossing ±180° does not snap
-        const alpha = 1 - Math.exp(-dt / NEUTRAL_TAU);
-        neutral.beta = wrap180(neutral.beta + alpha * wrap180(beta - neutral.beta));
-        neutral.gamma = wrap180(neutral.gamma + alpha * wrap180(gamma - neutral.gamma));
-      }
-
-      // Each axis turns unstable when the other approaches ±90°, so fade it out there
-      const dBeta =
-        clamp(wrap180(beta - neutral.beta), -INPUT_RANGE, INPUT_RANGE) * gimbalWeight(gamma);
-      const dGamma =
-        clamp(wrap180(gamma - neutral.gamma), -INPUT_RANGE, INPUT_RANGE) * gimbalWeight(beta);
-
-      // Device axes → screen axes: rotation about the screen's horizontal (sx) / vertical (sy)
-      let sx: number;
-      let sy: number;
-      switch (screenAngle()) {
-        case 90:
-          [sx, sy] = [-dGamma, dBeta];
-          break;
-        case 180:
-          [sx, sy] = [-dBeta, -dGamma];
-          break;
-        case 270:
-          [sx, sy] = [dGamma, -dBeta];
-          break;
-        default:
-          [sx, sy] = [dBeta, dGamma];
-      }
-
-      // The card counter-rotates, as if it stayed put while the phone moves around it
-      let x = clamp(-sy / INPUT_RANGE);
-      let y = clamp(-sx / INPUT_RANGE);
-      // Settle exactly flat near neutral instead of resting up to one dead zone off
-      if (Math.abs(x) < DEAD_ZONE && Math.abs(y) < DEAD_ZONE) x = y = 0;
-      if (Math.abs(x - target.x) > DEAD_ZONE || Math.abs(y - target.y) > DEAD_ZONE) {
-        setTarget(x, y);
+      if (!tiltState.orientationActive) {
+        setTarget(0, 0);
+        writeCssToNodes();
+        notifyTiltListeners();
       }
     }
 
-    // --- Lifecycle ------------------------------------------------------------------------------
+    node.addEventListener("pointerdown", onTouchDown);
+    node.addEventListener("pointermove", onTouchMove);
+    node.addEventListener("pointerup", onTouchEnd);
+    node.addEventListener("pointercancel", onTouchEnd);
 
-    let active = false;
+    // Attachments re-run when state they read changes; `startGlobal()` reads `motion.permission`
+    untrack(syncGlobalLifecycle);
 
-    function start() {
-      if (active) return;
-      active = true;
-
-      // Only iOS/iPadOS shows a permission dialog. Chromium also exposes `requestPermission`,
-      // but resolves it silently as "granted", so a button there would do nothing visible
-      if (
-        typeof orientationEventStatic()?.requestPermission === "function" &&
-        isAppleTouchDevice() &&
-        !hasReading &&
-        motion.permission === "not-required"
-      ) {
-        motion.permission = "prompt";
-      }
-
-      // Listening before permission is granted is fine: readings start flowing once it is
-      window.addEventListener("deviceorientation", onOrientation);
-      window.addEventListener("deviceorientationabsolute", onAbsoluteOrientation);
-      window.addEventListener("devicemotion", onMotion);
-      window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
-      document.documentElement.addEventListener("pointerleave", onPointerExit);
-      window.addEventListener("blur", onBlur);
-      window.addEventListener("resize", invalidateCenter, { passive: true });
-      window.addEventListener("scroll", invalidateCenter, { passive: true });
-      node.addEventListener("pointerdown", onTouchDown);
-      node.addEventListener("pointermove", onTouchMove);
-      node.addEventListener("pointerup", onTouchEnd);
-      node.addEventListener("pointercancel", onTouchEnd);
-    }
-
-    function stop() {
-      if (!active) return;
-      active = false;
-
-      // No tilt under reduced motion, so there is nothing to ask permission for
-      if (motion.permission === "prompt") motion.permission = "not-required";
-
-      window.removeEventListener("deviceorientation", onOrientation);
-      window.removeEventListener("deviceorientationabsolute", onAbsoluteOrientation);
-      window.removeEventListener("devicemotion", onMotion);
-      window.removeEventListener("pointermove", onWindowPointerMove);
-      document.documentElement.removeEventListener("pointerleave", onPointerExit);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("resize", invalidateCenter);
-      window.removeEventListener("scroll", invalidateCenter);
+    return () => {
       node.removeEventListener("pointerdown", onTouchDown);
       node.removeEventListener("pointermove", onTouchMove);
       node.removeEventListener("pointerup", onTouchEnd);
       node.removeEventListener("pointercancel", onTouchEnd);
-
-      cancelAnimationFrame(frame);
-      frame = 0;
-      orientationActive = false;
-      neutral = undefined;
-      lastReadingTime = 0;
-      sourceRank = 0;
-      gravity = undefined;
-      touchId = undefined;
-      current.x = current.y = target.x = target.y = 0;
-      write();
-    }
-
-    function onReducedMotionChange() {
-      if (reducedMotion.matches) stop();
-      else start();
-    }
-
-    // Attachments re-run when state they read changes; `start()` reads `motion.permission`
-    untrack(onReducedMotionChange);
-    reducedMotion.addEventListener("change", onReducedMotionChange);
-
-    return () => {
-      reducedMotion.removeEventListener("change", onReducedMotionChange);
-      stop();
-      for (const name of ["--tilt-x", "--tilt-y", "--tilt-nx", "--tilt-ny"]) {
-        node.style.removeProperty(name);
+      if (tiltState.touchNode === node) {
+        tiltState.touchNode = null;
+        tiltState.touchX = 0;
+        tiltState.touchY = 0;
+      }
+      attachedNodes.delete(node);
+      syncGlobalLifecycle();
+      if (writeCss) {
+        for (const name of ["--tilt-x", "--tilt-y", "--tilt-nx", "--tilt-ny"]) {
+          node.style.removeProperty(name);
+        }
       }
     };
   };

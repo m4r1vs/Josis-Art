@@ -1,12 +1,15 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import cardImage from "$lib/assets/card/card-image.png?enhanced";
-  import { cardIntro, introPending } from "$lib/card-intro";
+  import { cardIntro } from "$lib/card-intro";
   import { clickGuard } from "$lib/click-guard";
   import { m } from "$lib/paraglide/messages.js";
   import { swipe } from "$lib/swipe";
   import { motion, requestOrientationPermission, tilt } from "$lib/tilt.svelte";
+  import { getExhibitionContext } from "$lib/webgl/exhibition-context.svelte";
   import Button from "./Button.svelte";
+
+  const exhibition = getExhibitionContext();
 
   const name = m["site.name"]();
   const email = m["site.email"]();
@@ -21,6 +24,8 @@
   let dragging = $state(false);
   const flipped = $derived(((turns % 2) + 2) % 2 === 1);
 
+  let stageEl = $state<HTMLElement>();
+  let backEl = $state<HTMLElement>();
   let inner = $state<HTMLElement>();
   let frontButton = $state<HTMLButtonElement>();
   let emailLink = $state<HTMLAnchorElement>();
@@ -29,6 +34,7 @@
   async function flip(direction: 1 | -1 = 1) {
     const focusWasOnCard = inner?.contains(document.activeElement) ?? false;
     turns += direction;
+    exhibition?.requestRender();
     if (!focusWasOnCard) return;
     // The target face is still `inert` until the DOM update, so focusing it earlier silently fails
     await tick();
@@ -39,6 +45,7 @@
   async function enableMotion() {
     // Invoked synchronously inside the click handler (iOS user-gesture requirement)
     await requestOrientationPermission();
+    exhibition?.markBackDirty("card");
     // The button disappears once answered, so hand focus to the contact details
     await tick();
     emailLink?.focus({ preventScroll: true });
@@ -58,23 +65,44 @@
     if (reducedMotion()) return;
     dragging = true;
     dragAngle = Math.max(-180, Math.min(180, (dx / width) * 180));
+    exhibition?.requestRender();
   }
 
   function onRelease(direction: -1 | 0 | 1) {
     dragging = false;
     dragAngle = 0;
     if (direction !== 0) flip(direction);
+    else exhibition?.requestRender();
   }
 
-  // Fly-in intro, once per page load (SSR always renders it, so it starts with the first paint)
-  const intro = introPending();
+  onMount(() => {
+    if (!exhibition || !stageEl || !backEl) return;
+    const unregister = exhibition.registerCard({
+      stageEl,
+      backEl,
+      getImgEl: () => stageEl?.querySelector<HTMLImageElement>("img.card-art") ?? null,
+      getTurns: () => turns,
+      getDragAngle: () => dragAngle,
+      isDragging: () => dragging,
+      isFlipped: () => flipped
+    });
+
+    const img = stageEl.querySelector<HTMLImageElement>("img.card-art");
+    const onImgLoad = () => exhibition.markMediaDirty("card");
+    img?.addEventListener("load", onImgLoad);
+
+    return () => {
+      img?.removeEventListener("load", onImgLoad);
+      unregister();
+    };
+  });
 </script>
 
 <div
   class="card-stage"
-  class:intro
   class:is-dragging={dragging}
   style:--flip-angle="{turns * 180 + dragAngle}deg"
+  bind:this={stageEl}
   {@attach tilt()}
   {@attach swipe({ onDrag, onRelease })}
   {@attach cardIntro()}
@@ -104,7 +132,7 @@
         ></button>
       </div>
 
-      <div class="face back" class:is-hidden={!flipped} inert={!flipped}>
+      <div class="face back" class:is-hidden={!flipped} inert={!flipped} bind:this={backEl}>
         <p class="name">{name}</p>
 
         <dl class="contact">
@@ -204,73 +232,9 @@
     /* Horizontal one-finger pans drive the swipe (and the touch tilt); vertical pans scroll the
        page (they arrive as pointercancel) and pinch-zoom must keep working */
     touch-action: pan-y pinch-zoom;
+    translate: 0 var(--intro-y, 0px);
+    rotate: var(--intro-roll, 0deg);
     transition: --flip-angle 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-
-  /* Intro (once per page load, see card-intro.ts): the card flies in from the top artwork side
-     up (`translate` / `rotate` only, so nothing touches the 3D layers' transforms) and, while
-     still landing, makes one full turn to the right via --hint-angle, slowing down past the
-     contact side. Fills backwards only, so the stage always ends at rest, with or without
-     JavaScript */
-  @media (prefers-reduced-motion: no-preference) {
-    .card-stage.intro {
-      animation:
-        card-drop 0.95s cubic-bezier(0.16, 0.8, 0.24, 1) 0.15s backwards,
-        card-peek 2.8s 0.6s;
-    }
-
-    .card-stage.intro .card-shadow {
-      animation: card-shadow-drop 0.95s cubic-bezier(0.5, 0, 0.75, 0.6) 0.15s backwards;
-    }
-  }
-
-  @keyframes card-drop {
-    from {
-      translate: 0 calc(-100vh - 100%);
-      rotate: -7deg;
-    }
-
-    to {
-      translate: 0 0;
-      rotate: 0deg;
-    }
-  }
-
-  /* One continuous 360° turn (same direction as a right swipe), no stops: it eases in from rest,
-     drifts slowly past the contact side (170° → 190°) and eases out at the artwork. The curves'
-     end / start slopes (0.13 / 0.55 ≈ the drift speed relative to the turn segments) keep the
-     speed continuous at the joins; the second curve mirrors the first, so both halves turn
-     equally fast. 360° looks like 0°, so the end needs no jump */
-  @keyframes card-peek {
-    0% {
-      --hint-angle: 0deg;
-      animation-timing-function: cubic-bezier(0.35, 0, 0.45, 0.87);
-    }
-
-    40% {
-      --hint-angle: 170deg;
-      animation-timing-function: linear;
-    }
-
-    60% {
-      --hint-angle: 190deg;
-      animation-timing-function: cubic-bezier(0.55, 0.13, 0.65, 1);
-    }
-
-    100% {
-      --hint-angle: 360deg;
-    }
-  }
-
-  /* The shadow gathers as the card lands */
-  @keyframes card-shadow-drop {
-    from {
-      opacity: 0;
-    }
-
-    to {
-      opacity: 1;
-    }
   }
 
   /* Follow the finger closely while swiping, but ease if a swipe starts mid-flip */
@@ -303,6 +267,7 @@
     position: absolute;
     inset: calc(6% + 0.75rem) calc(4% + 0.75rem);
     background: var(--card-shadow-color);
+    opacity: var(--intro-shadow, 1);
     filter: blur(1.25rem);
     transform: translate(
         calc(var(--tilt-nx, 0) * -0.75rem),
@@ -580,5 +545,60 @@
       outline-color: Highlight;
       box-shadow: none;
     }
+  }
+
+  /* When the unified Three.js WebGL exhibition canvas is active, disable isolated CSS 3D flips,
+     perspective stage, shadow, and edge strips so Three.js drives all 3D geometry while semantic
+     DOM links (`mailto:`, Instagram, PayPal) and focus rings stay interactive and aligned */
+  :global(.webgl-active) .card-stage {
+    perspective: none;
+    translate: none;
+    rotate: none;
+    transition: none;
+  }
+
+  :global(.webgl-active) .card-tilt,
+  :global(.webgl-active) .card-inner {
+    transform: none;
+    transform-style: flat;
+    will-change: auto;
+  }
+
+  :global(.webgl-active) .card-shadow,
+  :global(.webgl-active) .edge,
+  :global(.webgl-active) .face.back::after {
+    display: none;
+  }
+
+  :global(.webgl-active) .face,
+  :global(.webgl-active) .face.back {
+    transform: none;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  :global(.webgl-active) .face.is-hidden {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  :global(.webgl-active) .card-art {
+    opacity: 0;
+  }
+
+  :global(.webgl-active) .face.back .name,
+  :global(.webgl-active) .face.back dt {
+    color: transparent;
+  }
+
+  :global(.webgl-active) .face.back dd a {
+    color: transparent;
+    text-decoration-color: transparent;
+  }
+
+  :global(.webgl-active) .face.back dd a:hover {
+    text-decoration-color: var(--paper-accent);
   }
 </style>

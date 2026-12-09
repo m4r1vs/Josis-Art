@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { page } from "$app/state";
   import type { Picture } from "vite-imagetools";
   import { GalleryImage, GalleryVideo } from "$lib/components";
@@ -7,6 +8,7 @@
   import { baseLocale, getLocale, locales, type Locale } from "$lib/paraglide/runtime";
   import { scrollThrow } from "$lib/scroll-throw";
   import { localizedUrl, ogLocales } from "$lib/seo";
+  import { createExhibitionContext } from "$lib/webgl/exhibition-context.svelte";
   import paintingGlass from "$lib/assets/work/painting-glass.jpg?w=400;600;800;1200&enhanced";
   import paintingGlassLqip from "$lib/assets/work/painting-glass.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
   import paintingYellow from "$lib/assets/work/painting-yellow.jpg?w=400;600;800;1200&enhanced";
@@ -114,6 +116,57 @@
   const origin = $derived(page.data.origin ?? page.url.origin);
   const urlFor = (target: Locale) => localizedUrl(origin, "/", target);
   const canonical = $derived(urlFor(locale));
+
+  const exhibition = createExhibitionContext();
+  let canvasEl = $state<HTMLCanvasElement>();
+
+  function onScrollProgress(progress: number) {
+    exhibition.scrollProgress = progress;
+    exhibition.requestRender();
+  }
+
+  onMount(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const forcedColors = window.matchMedia("(forced-colors: active)");
+    let disposed = false;
+    let controller: { dispose: () => void } | null = null;
+    let loading = false;
+
+    async function syncWebgl() {
+      const eligible = !reducedMotion.matches && !forcedColors.matches;
+      if (!eligible) {
+        controller?.dispose();
+        controller = null;
+        exhibition.webglActive = false;
+        return;
+      }
+
+      if (controller || loading || !canvasEl) return;
+      loading = true;
+      try {
+        // Lazy-load Three.js on the client after hydration so SSR & FCP stay fast
+        const { mountExhibitionScene } = await import("$lib/webgl/exhibition-scene");
+        if (disposed || reducedMotion.matches || forcedColors.matches || !canvasEl) return;
+        controller = mountExhibitionScene(canvasEl, exhibition);
+      } catch {
+        exhibition.webglActive = false;
+      } finally {
+        loading = false;
+      }
+    }
+
+    syncWebgl();
+    reducedMotion.addEventListener("change", syncWebgl);
+    forcedColors.addEventListener("change", syncWebgl);
+
+    return () => {
+      disposed = true;
+      reducedMotion.removeEventListener("change", syncWebgl);
+      forcedColors.removeEventListener("change", syncWebgl);
+      controller?.dispose();
+      controller = null;
+    };
+  });
 </script>
 
 <svelte:head>
@@ -136,14 +189,21 @@
   {/each}
 </svelte:head>
 
-<div class="landing">
+<div class="landing" class:webgl-active={exhibition.webglActive}>
+  <canvas
+    class="exhibition-canvas"
+    class:is-visible={exhibition.webglActive}
+    aria-hidden="true"
+    bind:this={canvasEl}
+  ></canvas>
+
   <main>
     <!-- The name is printed on the back, which turns inert whenever the artwork is shown -->
     <h1 class="visually-hidden">{name}</h1>
 
     <!-- Scrolling throws the card out the way it flew in, while the first picture scrolls up
          beneath it -->
-    <div class="hero" id="contact" {@attach scrollThrow()}>
+    <div class="hero" id="contact" {@attach scrollThrow({ onProgress: onScrollProgress })}>
       <div class="hero-view">
         <div class="card-throw">
           <BusinessCard />
@@ -314,11 +374,40 @@
     }
   }
 
+  /* Fixed full-viewport WebGL exhibition canvas behind interactive semantic DOM hit targets */
+  .exhibition-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .exhibition-canvas.is-visible {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .landing main {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* When the Three.js gallery wall shader is active, hide the fallback CSS wall texture & vignette */
+  .landing.webgl-active::before {
+    display: none;
+  }
+
+  :global(body:has(.landing.webgl-active)::after) {
+    display: none;
+  }
+
   /* Scrubbed layout: the card's view sticks for one screen of scrolling, during which the card
-     is thrown up and off (the inverse of its fly-in) and shrinks away into the room, while the
-     frame's view scrolls up beneath it like the rest of the page and we walk up to the wall (wall
-     and first painting zoom in together). At the end of that screen the frame is centred (where
-     `/#work` lands) at natural scale, then everything scrolls on */
+     is thrown up and off while the shared Three.js camera approaches the gallery wall and the
+     framed first picture scrolls up into view beneath it */
   @media (prefers-reduced-motion: no-preference) {
     .hero-view {
       position: sticky;
@@ -335,12 +424,7 @@
     }
 
     /* Centred on screen once its view reaches the top (the end of the hero, where `/#work`
-       lands, and the zoom's origin, 150svh down the page): half a screen above the frame's centre,
-       but only the row gap beneath it (a full screen would leave a large hole above the gallery).
-       That needs the frame's height, worked out from the same sizes the frame uses: its width
-       (as .hero-frame; padding percentages resolve against the hero's width, so --content is the
-       view's content box), the moulding and mat (GalleryFigure: 1.6cqi / 7cqi of that width,
-       mat 1.15× at the bottom) and the mat window's aspect ratio */
+       lands): half a screen above the frame's centre, but only the row gap beneath it */
     .hero-frame-view {
       --content: calc(min(var(--max-width-gallery), 100%) - 2 * var(--gallery-pad));
       --hero-w: min(var(--content), 26rem, var(--fit-screen));
@@ -360,86 +444,17 @@
       }
     }
 
-    /* Keyframes of the animated properties themselves (not a progress custom property), so the
-       compositor can run them in step with scrolling instead of restyling the card every frame.
-       Names are global and share the `hero-` prefix, which scroll-throw.ts looks for */
-    .card-throw {
-      animation:
-        hero-card-throw linear both,
-        hero-card-recede linear both;
+    /* Cross-browser fallback driven by scroll-throw.ts when WebGL is inactive */
+    .landing:not(.webgl-active) .card-throw {
+      translate: 0 var(--throw-y, 0px);
+      rotate: var(--throw-rotate, 0deg);
+      scale: var(--throw-scale, 1);
     }
 
-    /* The `animation` shorthand resets the timeline and range, so they come after it. The
-       approach zoom only exists here: its start (71%) is not a resting state, so a paused
-       fallback would leave wall and painting small until a script scrubs them */
-    @supports (animation-timeline: scroll()) {
-      .landing::before,
-      .hero-frame {
-        animation: hero-approach linear both;
-      }
-
-      .card-throw,
-      .landing::before,
-      .hero-frame {
-        animation-timeline: scroll(root);
-        animation-range: 0 100svh;
-      }
-    }
-
-    /* Elsewhere scroll-throw.ts scrubs the paused throw (1s = the whole screen of scrolling);
-       without JavaScript the card stays at rest and the frame still scrolls into view. There is
-       no zoom: the wall scrolls with the page at natural scale */
-    @supports not (animation-timeline: scroll()) {
-      .card-throw {
-        animation-duration: 1s;
-        animation-play-state: paused;
-      }
-    }
-  }
-
-  /* Thrown up and off like a throw (ease-in), tilting the way it flew in (`card-drop`). It
-     lingers, shrunk, above the painting rising beneath it and has left the screen at 85%, so the
-     frame rises alone into the centre for the rest. Half the view plus the card's own height
-     clears the top whatever the card's scale */
-  @keyframes -global-hero-card-throw {
-    from {
-      translate: 0 0;
-      rotate: 0deg;
-      animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
-    }
-
-    85%,
-    to {
-      translate: 0 calc(-50vh - 100%);
-      rotate: -7deg;
-    }
-  }
-
-  /* ... shrinking steadily as it goes, as if thrown away into the room, so mid-scroll a small card
-     hangs above the large painting rising beneath it */
-  @keyframes -global-hero-card-recede {
-    from {
-      scale: 1;
-      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
-    }
-
-    85%,
-    to {
-      scale: 0.55;
-    }
-  }
-
-  /* Meanwhile we walk up to the wall: the wall and the rising first painting grow together about
-     the painting's centre (each point of the frame stays on its spot of the wall), ending at
-     natural scale, where the rest of the page hangs */
-  @keyframes -global-hero-approach {
-    from {
-      scale: calc(1 / 1.4);
-      animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
-    }
-
-    to {
-      scale: 1;
+    /* When WebGL is active, keep the DOM card hit target aligned with the Three.js throw */
+    .landing.webgl-active .card-throw {
+      translate: 0 var(--throw-y, 0px);
+      scale: var(--throw-scale, 1);
     }
   }
 

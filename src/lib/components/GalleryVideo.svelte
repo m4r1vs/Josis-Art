@@ -69,17 +69,39 @@
     return () => observer.disconnect();
   });
 
-  // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
+  // Turnable frames show a television's back, while also exposing a minimal inline Play / Pause
+  // control right beneath the film frame so playback is immediately accessible
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
   function togglePlayback() {
-    pausedByVisitor = !paused;
-    paused = !paused;
+    if (!video) return;
+    if (video.paused) {
+      pausedByVisitor = false;
+      paused = false;
+      video.play().catch(() => {
+        paused = true;
+      });
+    } else {
+      pausedByVisitor = true;
+      paused = true;
+      video.pause();
+    }
   }
 </script>
 
 {#snippet placardButton()}
   <button type="button" class="playback-toggle" onclick={togglePlayback}>
+    {paused ? m["video.play"]() : m["video.pause"]()}
+  </button>
+{/snippet}
+
+{#snippet inlinePlaybackButton()}
+  <button
+    type="button"
+    class="inline-playback-toggle"
+    aria-label="{paused ? m['video.play']() : m['video.pause']()}: {backLabel ?? computedAriaLabel}"
+    onclick={togglePlayback}
+  >
     {paused ? m["video.play"]() : m["video.pause"]()}
   </button>
 {/snippet}
@@ -107,12 +129,13 @@
   {backLabel}
   {seed}
   back="television"
-  placardAction={turnable ? undefined : placardButton}
+  placardAction={turnable ? inlinePlaybackButton : placardButton}
   backAction={turnable ? casingButton : undefined}
 >
   <video
     bind:this={video}
-    bind:paused
+    onplay={() => (paused = false)}
+    onpause={() => (paused = true)}
     class="artwork-media"
     {src}
     {poster}
@@ -155,6 +178,40 @@
   }
 
   .playback-toggle:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  /* Minimal centered uppercase Play / Pause control beneath framed films (matching gallery design) */
+  :global(.is-picture-framed .gallery-placard:has(.inline-playback-toggle)) {
+    justify-content: center;
+    margin-top: 0.75rem;
+  }
+
+  :global(.is-picture-framed .placard-action:has(.inline-playback-toggle)) {
+    margin-left: 0;
+  }
+
+  .inline-playback-toggle {
+    min-height: 2rem;
+    padding: 0.375rem 1rem;
+    border: none;
+    background: none;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--muted-color);
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .inline-playback-toggle:hover {
+    color: var(--text-color);
+  }
+
+  .inline-playback-toggle:focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: 2px;
   }
