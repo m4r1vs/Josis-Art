@@ -207,27 +207,27 @@
     transition: --flip-angle 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
-  /* Intro (once per page load, see card-intro.ts): the card flies in from the top artwork side
-     up (`translate` / `rotate` only, so nothing touches the 3D layers' transforms) and, while
-     still landing, makes one full turn to the right via --hint-angle, slowing down past the
-     contact side. Fills backwards only, so the stage always ends at rest, with or without
-     JavaScript */
+  /* Intro (once per page load, see card-intro.ts): the card starts inside the viewport artwork
+     side up and settles smoothly into place (`translate` / `rotate` only, so nothing touches the
+     3D layers' transforms), then makes one full turn to the right via --hint-angle, slowing down
+     past the contact side. Fills backwards only, so the stage always ends at rest, with or
+     without JavaScript */
   @media (prefers-reduced-motion: no-preference) {
     .card-stage.intro {
       animation:
-        card-drop 0.95s cubic-bezier(0.16, 0.8, 0.24, 1) 0.15s backwards,
-        card-peek 2.8s 0.6s;
+        card-drop 0.65s cubic-bezier(0.16, 0.8, 0.24, 1) backwards,
+        card-peek 2.8s 0.55s;
     }
 
     .card-stage.intro .card-shadow {
-      animation: card-shadow-drop 0.95s cubic-bezier(0.5, 0, 0.75, 0.6) 0.15s backwards;
+      animation: card-shadow-drop 0.65s cubic-bezier(0.16, 0.8, 0.24, 1) backwards;
     }
   }
 
   @keyframes card-drop {
     from {
-      translate: 0 calc(-100vh - 100%);
-      rotate: -7deg;
+      translate: 0 -1.25rem;
+      rotate: -3deg;
     }
 
     to {
@@ -262,10 +262,10 @@
     }
   }
 
-  /* The shadow gathers as the card lands */
+  /* The shadow gathers softly as the card settles */
   @keyframes card-shadow-drop {
     from {
-      opacity: 0;
+      opacity: 0.45;
     }
 
     to {
