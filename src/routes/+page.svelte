@@ -20,12 +20,15 @@
   import printTable from "$lib/assets/work/print-table.jpg?w=400;600;800;1200&enhanced";
   import printTableLqip from "$lib/assets/work/print-table.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
   import filmHands from "$lib/assets/work/film-hands.mp4";
+  import filmHandsMobile from "$lib/assets/work/film-hands-720p.mp4";
   import filmHandsPoster from "$lib/assets/work/film-hands-poster.jpg?w=1280&quality=70&format=webp";
   import filmHandsLqip from "$lib/assets/work/film-hands-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmKiss from "$lib/assets/work/film-kiss.mp4";
+  import filmKissMobile from "$lib/assets/work/film-kiss-720p.mp4";
   import filmKissPoster from "$lib/assets/work/film-kiss-poster.jpg?w=1280&quality=70&format=webp";
   import filmKissLqip from "$lib/assets/work/film-kiss-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmWhale from "$lib/assets/work/film-whale.mp4";
+  import filmWhaleMobile from "$lib/assets/work/film-whale-720p.mp4";
   import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg?w=1280&quality=70&format=webp";
   import filmWhaleLqip from "$lib/assets/work/film-whale-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
 
@@ -36,7 +39,14 @@
     itemLabel?: string;
     title?: string;
   };
-  type Film = { src: string; poster: string; placeholder: string; label: string; title?: string };
+  type Film = {
+    src: string;
+    mobileSrc: string;
+    poster: string;
+    placeholder: string;
+    label: string;
+    title?: string;
+  };
 
   // Titles are artwork names (not translated), shown on a sticker on the back of each frame
   // ("Untitled" otherwise). The first picture hangs beneath the business card
@@ -86,6 +96,7 @@
   const films: Film[] = [
     {
       src: filmHands,
+      mobileSrc: filmHandsMobile,
       poster: filmHandsPoster,
       placeholder: filmHandsLqip,
       label: m["work.hands_label"](),
@@ -93,6 +104,7 @@
     },
     {
       src: filmKiss,
+      mobileSrc: filmKissMobile,
       poster: filmKissPoster,
       placeholder: filmKissLqip,
       label: m["work.kiss_label"](),
@@ -100,6 +112,7 @@
     },
     {
       src: filmWhale,
+      mobileSrc: filmWhaleMobile,
       poster: filmWhalePoster,
       placeholder: filmWhaleLqip,
       label: m["work.whale_label"](),
@@ -242,6 +255,7 @@
           {#each films as film, i (film.src)}
             <GalleryVideo
               src={film.src}
+              mobileSrc={film.mobileSrc}
               poster={film.poster}
               placeholder={film.placeholder}
               ariaLabel={film.label}
