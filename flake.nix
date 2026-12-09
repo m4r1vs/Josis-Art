@@ -166,6 +166,7 @@
                   [
                     "NODE_ENV=production"
                     "ORIGIN=https://${cfg.domain}"
+                    "ADDRESS_HEADER=x-real-ip"
                   ]
                   ++ lib.optionals (cfg.port != null) [
                     "PORT=${toString cfg.port}"
@@ -176,8 +177,9 @@
               }
               // lib.optionalAttrs cfg.socket {
                 RuntimeDirectory = "homepage-server";
-                RuntimeDirectoryMode = "0755";
-                UMask = "0000";
+                RuntimeDirectoryMode = "0750";
+                UMask = "0007";
+                Group = config.services.nginx.group;
               };
           };
           services.nginx = {
