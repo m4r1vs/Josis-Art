@@ -46,6 +46,7 @@
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
+    "test": "bun test",
     "update": "bun update",
     "upgrade": "bun x npm-check-updates -u && bun install",
     "postinstall": "if command -v bun2nix >/dev/null 2>&1; then bun2nix -o bun.nix; fi"
