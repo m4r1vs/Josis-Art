@@ -585,7 +585,13 @@ export function mountExhibitionScene(
           fv.reg.label,
           fv.reg.isVideoPaused?.() ?? true,
           dpr,
-          fv.backTex ?? undefined
+          fv.backTex ?? undefined,
+          {
+            stageEl: fv.reg.stageEl,
+            buttonEl: fv.reg.getBackButtonEl?.() ?? null,
+            hovered: fv.reg.isBackButtonHovered?.() ?? false,
+            pressed: fv.reg.isBackButtonPressed?.() ?? false
+          }
         );
       } else {
         fv.backTex = renderWoodBackTexture(
@@ -853,6 +859,16 @@ export function mountExhibitionScene(
     // Activate WebGL presentation on the DOM once the first frame is on screen
     if (!ctx.webglActive) {
       ctx.webglActive = true;
+      // Re-measure flat DOM rects (card back links & TV back buttons) once `.webgl-active` applies
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        layoutDirty = true;
+        if (cardVisual) cardVisual.backDirty = true;
+        for (const fv of frameVisuals.values()) {
+          if (fv.reg.back === "television") fv.backDirty = true;
+        }
+        scheduleRender();
+      });
     }
 
     if (keepRunning || needsRender) {

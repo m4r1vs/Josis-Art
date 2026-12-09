@@ -2,11 +2,14 @@
   import { onMount } from "svelte";
   import { m } from "$lib/paraglide/messages.js";
   import { placeholderImage } from "$lib/placeholder";
+  import { registerVideo, type VideoBudgetController } from "$lib/video-budget";
   import GalleryFigure from "./GalleryFigure.svelte";
 
   interface Props {
     /** Video source URL */
     src: string;
+    /** Optional 720p mobile video source URL used on viewports <= 767px */
+    mobileSrc?: string;
     /** Optional gallery placard text shown beneath the video */
     infoText?: string;
     /** Optional archival catalog number (e.g., "Fig. 04") */
@@ -33,6 +36,7 @@
 
   let {
     src,
+    mobileSrc,
     infoText,
     catalogNumber,
     poster,
@@ -48,42 +52,80 @@
 
   let video: HTMLVideoElement;
   let paused = $state(true);
+  let isMobile = $state(false);
+  let nearViewport = $state(false);
+  let controller: VideoBudgetController | undefined;
+
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
+  const activeSrc = $derived(isMobile && mobileSrc ? mobileSrc : src);
 
-  // Set once the visitor pauses by hand; scrolling back into view then won't restart the loop
-  let pausedByVisitor = false;
-
-  // Loop silently while on screen (so off-screen videos aren't downloaded or decoded), and only
-  // for visitors who have not asked for reduced motion
+  // Select the 720p mobile encode on small viewports, defer metadata loading until near the
+  // viewport, and coordinate playback via video-budget so only the most-visible film plays at once
   onMount(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const mobileQuery = window.matchMedia("(max-width: 767px)");
+    isMobile = mobileQuery.matches;
+    const onMobileChange = (event: MediaQueryListEvent) => {
+      isMobile = event.matches;
+    };
+    mobileQuery.addEventListener("change", onMobileChange);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) video.pause();
-        else if (!pausedByVisitor) video.play().catch(() => {});
+    const autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    controller = registerVideo({
+      element: video,
+      autoplay,
+      play: () => {
+        nearViewport = true;
+        video.play().catch(() => {});
       },
-      { threshold: 0.25 }
+      pause: () => {
+        video.pause();
+      }
+    });
+
+    const preloadObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          nearViewport = true;
+          preloadObserver.disconnect();
+        }
+      },
+      { rootMargin: "250px 0px", threshold: 0 }
     );
-    observer.observe(video);
-    return () => observer.disconnect();
+    preloadObserver.observe(video);
+
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+        controller?.updateVisibility(visible, entry.intersectionRatio);
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] }
+    );
+    visibilityObserver.observe(video);
+
+    return () => {
+      mobileQuery.removeEventListener("change", onMobileChange);
+      preloadObserver.disconnect();
+      visibilityObserver.disconnect();
+      controller?.unregister();
+      controller = undefined;
+    };
   });
 
-  // Turnable frames show a television's back, while also exposing a minimal inline Play / Pause
-  // control right beneath the film frame so playback is immediately accessible
+  // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
   function togglePlayback() {
     if (!video) return;
-    if (video.paused) {
-      pausedByVisitor = false;
-      paused = false;
-      video.play().catch(() => {
-        paused = true;
-      });
+    if (paused) {
+      nearViewport = true;
+      if (controller) {
+        controller.requestManualPlay();
+      } else {
+        video.play().catch(() => {});
+      }
+    } else if (controller) {
+      controller.markPausedByVisitor();
     } else {
-      pausedByVisitor = true;
-      paused = true;
       video.pause();
     }
   }
@@ -91,17 +133,6 @@
 
 {#snippet placardButton()}
   <button type="button" class="playback-toggle" onclick={togglePlayback}>
-    {paused ? m["video.play"]() : m["video.pause"]()}
-  </button>
-{/snippet}
-
-{#snippet inlinePlaybackButton()}
-  <button
-    type="button"
-    class="inline-playback-toggle"
-    aria-label="{paused ? m['video.play']() : m['video.pause']()}: {backLabel ?? computedAriaLabel}"
-    onclick={togglePlayback}
-  >
     {paused ? m["video.play"]() : m["video.pause"]()}
   </button>
 {/snippet}
@@ -129,7 +160,7 @@
   {backLabel}
   {seed}
   back="television"
-  placardAction={turnable ? inlinePlaybackButton : placardButton}
+  placardAction={turnable ? undefined : placardButton}
   backAction={turnable ? casingButton : undefined}
 >
   <video
@@ -137,7 +168,7 @@
     onplay={() => (paused = false)}
     onpause={() => (paused = true)}
     class="artwork-media"
-    {src}
+    src={activeSrc}
     {poster}
     {width}
     {height}
@@ -148,7 +179,7 @@
     muted
     playsinline
     disablepictureinpicture
-    preload="metadata"
+    preload={nearViewport ? "metadata" : "none"}
     aria-label={computedAriaLabel}
   ></video>
 </GalleryFigure>
@@ -178,40 +209,6 @@
   }
 
   .playback-toggle:focus-visible {
-    outline: 2px solid var(--accent-color);
-    outline-offset: 2px;
-  }
-
-  /* Minimal centered uppercase Play / Pause control beneath framed films (matching gallery design) */
-  :global(.is-picture-framed .gallery-placard:has(.inline-playback-toggle)) {
-    justify-content: center;
-    margin-top: 0.75rem;
-  }
-
-  :global(.is-picture-framed .placard-action:has(.inline-playback-toggle)) {
-    margin-left: 0;
-  }
-
-  .inline-playback-toggle {
-    min-height: 2rem;
-    padding: 0.375rem 1rem;
-    border: none;
-    background: none;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 500;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: var(--muted-color);
-    cursor: pointer;
-    transition: color 0.2s ease;
-  }
-
-  .inline-playback-toggle:hover {
-    color: var(--text-color);
-  }
-
-  .inline-playback-toggle:focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: 2px;
   }
@@ -347,5 +344,19 @@
     .tv-led {
       display: none;
     }
+  }
+
+  /* When the Three.js exhibition canvas is active, the casing button is rendered in Three.js
+     attached to the 3D TV back; keep the semantic DOM button interactive and focusable in place
+     without painting an unattached DOM overlay */
+  :global(.webgl-active) .tv-button,
+  :global(.webgl-active) .tv-button:hover {
+    color: transparent;
+    text-shadow: none;
+  }
+
+  :global(.webgl-active) .tv-button-cap,
+  :global(.webgl-active) .tv-led {
+    opacity: 0;
   }
 </style>

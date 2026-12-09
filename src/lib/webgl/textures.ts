@@ -385,10 +385,18 @@ export function renderWoodBackTexture(
   return tex;
 }
 
+export interface TvBackButtonOptions {
+  stageEl?: HTMLElement | null;
+  buttonEl?: HTMLButtonElement | null;
+  hovered?: boolean;
+  pressed?: boolean;
+}
+
 /**
  * Renders the black-plastic television back for film frames:
  * outer casing rim, raised rear housing, ventilation slots, 4 VESA mount holes,
- * recessed port panel, uppercase mono rating label with Code 128 barcode, and status LED.
+ * recessed port panel, uppercase mono rating label with Code 128 barcode, and
+ * full casing Play/Pause push button (recessed well, rubber cap, icon, embossed label, status LED).
  */
 export function renderTvBackTexture(
   width: number,
@@ -396,7 +404,8 @@ export function renderTvBackTexture(
   label: string,
   paused: boolean,
   dpr: number,
-  existing?: THREE.CanvasTexture
+  existing?: THREE.CanvasTexture,
+  buttonOpts?: TvBackButtonOptions
 ): THREE.CanvasTexture {
   const w = Math.max(240, Math.round(width));
   const h = Math.max(135, Math.round(height));
@@ -525,12 +534,194 @@ export function renderTvBackTexture(
     ctx.arc(portX + portW * 0.87, portY + portH * 0.5, portH * 0.24, 0, Math.PI * 2);
     ctx.fill();
 
-    // Casing Play/Pause button indicator + LED
-    const ledX = hx + hw * 0.88;
-    const ledY = hy + hh * 0.68;
-    const ledR = Math.min(4, Math.max(2.5, w * 0.005));
+    // Casing Play/Pause push button (recessed well, rubber cap + icon, embossed label, status LED)
+    const hovered = buttonOpts?.hovered ?? false;
+    const pressed = buttonOpts?.pressed ?? false;
+    const stageEl = buttonOpts?.stageEl ?? null;
+    const buttonEl = buttonOpts?.buttonEl ?? null;
+
+    const stageRect = stageEl?.getBoundingClientRect();
+    const btnRect = buttonEl?.getBoundingClientRect();
+    const hasBtnRect =
+      stageRect &&
+      btnRect &&
+      stageRect.width > 10 &&
+      stageRect.height > 10 &&
+      btnRect.width > 10 &&
+      btnRect.height > 10;
+
+    const btnFontSize = Math.min(12, Math.max(9, w * 0.014));
+    const labelSpans = buttonEl?.querySelectorAll<HTMLElement>(".tv-button-label > span");
+    const currentLabelText = (
+      (paused ? labelSpans?.[0]?.textContent : labelSpans?.[1]?.textContent)?.trim() ||
+      (paused ? "PLAY" : "PAUSE")
+    ).toUpperCase();
+
+    let capCx: number;
+    let capCy: number;
+    let capR: number;
+    let labelX: number;
+    let labelCy: number;
+    let ledCx: number;
+    let ledCy: number;
+    let ledR: number;
+
+    if (hasBtnRect && stageRect && btnRect) {
+      const sx = w / stageRect.width;
+      const sy = h / stageRect.height;
+      const capEl = buttonEl?.querySelector<HTMLElement>(".tv-button-cap");
+      const labelEl = buttonEl?.querySelector<HTMLElement>(".tv-button-label");
+      const ledEl = buttonEl?.querySelector<HTMLElement>(".tv-led");
+      const capRect = capEl?.getBoundingClientRect();
+      const labelRect = labelEl?.getBoundingClientRect();
+      const ledRect = ledEl?.getBoundingClientRect();
+
+      const btnLeft = (btnRect.left - stageRect.left) * sx;
+      const btnTop = (btnRect.top - stageRect.top) * sy;
+      const btnH = btnRect.height * sy;
+      const btnW = btnRect.width * sx;
+
+      if (capRect && capRect.width > 2) {
+        capCx = (capRect.left - stageRect.left + capRect.width / 2) * sx;
+        capCy = (capRect.top - stageRect.top + capRect.height / 2) * sy;
+        capR = (capRect.width * sx) / 2;
+      } else {
+        capR = Math.min(16, Math.max(9, w * 0.02));
+        capCx = btnLeft + capR;
+        capCy = btnTop + btnH / 2;
+      }
+
+      if (labelRect && labelRect.width > 2) {
+        labelX = (labelRect.left - stageRect.left) * sx;
+        labelCy = (labelRect.top - stageRect.top + labelRect.height / 2) * sy;
+      } else {
+        labelX = capCx + capR + Math.min(9.6, Math.max(5.6, w * 0.012));
+        labelCy = capCy;
+      }
+
+      if (ledRect && ledRect.width > 1) {
+        ledCx = (ledRect.left - stageRect.left + ledRect.width / 2) * sx;
+        ledCy = (ledRect.top - stageRect.top + ledRect.height / 2) * sy;
+        ledR = Math.max(2, (ledRect.width * sx) / 2);
+      } else {
+        ledR = Math.min(3.5, Math.max(2, w * 0.004));
+        ledCx = btnLeft + btnW - ledR;
+        ledCy = capCy;
+      }
+    } else {
+      // Fallback matching TurnableFrame.svelte `.back-action { right: 7%; bottom: 26%; }`
+      capR = Math.min(16, Math.max(9, w * 0.02));
+      const gap = Math.min(9.6, Math.max(5.6, w * 0.012));
+      ledR = Math.min(3.5, Math.max(2, w * 0.004));
+      ctx.font = `700 ${btnFontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const lblMeasure = ctx.measureText(currentLabelText).width * 1.14;
+      const totalW = capR * 2 + gap + lblMeasure + gap + ledR * 2;
+      const rightEdge = hx + hw * 0.93;
+      const centerY = hy + hh * 0.74 - capR;
+      capCx = rightEdge - totalW + capR;
+      capCy = centerY;
+      labelX = capCx + capR + gap;
+      labelCy = centerY;
+      ledCx = rightEdge - ledR;
+      ledCy = centerY;
+    }
+
+    // 1. Recessed well around rubber cap
+    const wellPad = Math.min(4, Math.max(2, w * 0.005));
     ctx.beginPath();
-    ctx.arc(ledX, ledY, ledR, 0, Math.PI * 2);
+    ctx.arc(capCx, capCy, capR + wellPad + 1, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(capCx, capCy, capR + wellPad, 0, Math.PI * 2);
+    ctx.fillStyle = "#121214";
+    ctx.fill();
+
+    // 2. Round rubber cap (sinks 1px when pressed)
+    const pressOffset = pressed ? 1 : 0;
+    const capDrawY = capCy + pressOffset;
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = pressed ? 1 : 2.5;
+    ctx.shadowOffsetY = pressed ? 0.5 : 2;
+    const capGrad = ctx.createRadialGradient(
+      capCx,
+      capDrawY - capR * (pressed ? 0.3 : 0.4),
+      capR * 0.1,
+      capCx,
+      capDrawY,
+      capR
+    );
+    if (pressed) {
+      capGrad.addColorStop(0, "#46464b");
+      capGrad.addColorStop(0.65, "#28282b");
+      capGrad.addColorStop(1, "#1f1f22");
+    } else if (hovered) {
+      capGrad.addColorStop(0, "#5c5c63");
+      capGrad.addColorStop(0.65, "#323237");
+      capGrad.addColorStop(1, "#252529");
+    } else {
+      capGrad.addColorStop(0, "#505056");
+      capGrad.addColorStop(0.65, "#2c2c30");
+      capGrad.addColorStop(1, "#222225");
+    }
+    ctx.beginPath();
+    ctx.arc(capCx, capDrawY, capR, 0, Math.PI * 2);
+    ctx.fillStyle = capGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // Cap top rim highlight
+    ctx.beginPath();
+    ctx.arc(capCx, capDrawY, capR - 0.5, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.strokeStyle = pressed ? "rgba(0, 0, 0, 0.45)" : "rgba(255, 255, 255, 0.18)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Play triangle (paused) or Pause two-bars (playing) icon inside cap
+    const iconSize = capR * 2 * 0.38;
+    const iconX = capCx - iconSize / 2;
+    const iconY = capDrawY - iconSize / 2;
+    ctx.fillStyle = hovered ? "#dadadf" : "#c4c4c9";
+    if (paused) {
+      ctx.beginPath();
+      ctx.moveTo(iconX + iconSize * 0.18, iconY);
+      ctx.lineTo(iconX + iconSize, iconY + iconSize * 0.5);
+      ctx.lineTo(iconX + iconSize * 0.18, iconY + iconSize);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillRect(iconX + iconSize * 0.08, iconY, iconSize * 0.3, iconSize);
+      ctx.fillRect(iconX + iconSize * 0.62, iconY, iconSize * 0.3, iconSize);
+    }
+
+    // 3. Embossed uppercase mono label
+    ctx.save();
+    ctx.font = `700 ${btnFontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.fillText(currentLabelText, labelX, labelCy - 1);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fillText(currentLabelText, labelX, labelCy + 1);
+    ctx.fillStyle = hovered ? "#a9a9af" : "#8f8f95";
+    ctx.fillText(currentLabelText, labelX, labelCy);
+    ctx.restore();
+
+    // 4. Status LED (glowing green while playing, dark recessed green while paused)
+    if (!paused) {
+      const glow = ctx.createRadialGradient(ledCx, ledCy, ledR * 0.2, ledCx, ledCy, ledR * 2.6);
+      glow.addColorStop(0, "rgba(95, 224, 122, 0.7)");
+      glow.addColorStop(1, "rgba(95, 224, 122, 0)");
+      ctx.beginPath();
+      ctx.arc(ledCx, ledCy, ledR * 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(ledCx, ledCy, ledR, 0, Math.PI * 2);
     ctx.fillStyle = paused ? "#2b3a2d" : "#5fe07a";
     ctx.fill();
 

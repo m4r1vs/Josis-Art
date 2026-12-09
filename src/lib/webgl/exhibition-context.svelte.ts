@@ -27,6 +27,9 @@ export interface FrameRegistration {
   isFlipped: () => boolean;
   isVideoPaused?: () => boolean;
   getPosterUrl?: () => string | undefined;
+  getBackButtonEl?: () => HTMLButtonElement | null;
+  isBackButtonHovered?: () => boolean;
+  isBackButtonPressed?: () => boolean;
 }
 
 export interface ExhibitionContext {
