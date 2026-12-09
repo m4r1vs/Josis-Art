@@ -20,17 +20,17 @@
   import printTable from "$lib/assets/work/print-table.jpg?w=400;600;800;1200&enhanced";
   import printTableLqip from "$lib/assets/work/print-table.jpg?w=24&format=webp&quality=40&blur=0.6&inline";
   import filmHands from "$lib/assets/work/film-hands.mp4";
-  import filmHandsPoster from "$lib/assets/work/film-hands-poster.jpg?w=1280&quality=70&format=webp";
+  import filmHandsPoster from "$lib/assets/work/film-hands-poster.jpg?w=400;600;800;1200&enhanced";
   import filmHandsLqip from "$lib/assets/work/film-hands-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmKiss from "$lib/assets/work/film-kiss.mp4";
-  import filmKissPoster from "$lib/assets/work/film-kiss-poster.jpg?w=1280&quality=70&format=webp";
+  import filmKissPoster from "$lib/assets/work/film-kiss-poster.jpg?w=400;600;800;1200&enhanced";
   import filmKissLqip from "$lib/assets/work/film-kiss-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
   import filmWhale from "$lib/assets/work/film-whale.mp4";
-  import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg?w=1280&quality=70&format=webp";
+  import filmWhalePoster from "$lib/assets/work/film-whale-poster.jpg?w=400;600;800;1200&enhanced";
   import filmWhaleLqip from "$lib/assets/work/film-whale-poster.jpg?w=32&format=webp&quality=40&blur=0.6&inline";
 
   type Artwork = { src: Picture; placeholder: string; alt: string; title?: string };
-  type Film = { src: string; poster: string; placeholder: string; label: string; title?: string };
+  type Film = { src: string; poster: Picture; placeholder: string; label: string; title?: string };
 
   // Titles are artwork names (not translated), shown on a sticker on the back of each frame
   // ("Untitled" otherwise). The first picture hangs beneath the business card
@@ -106,6 +106,7 @@
   const paintingSizes = "(min-width: 1120px) 392px, (min-width: 640px) 36vw, 80vw";
   const printSizes =
     "(min-width: 1120px) 252px, (min-width: 1000px) 24vw, (min-width: 640px) 36vw, 80vw";
+  const filmSizes = "(min-width: 900px) 806px, 90vw";
 
   const locale = getLocale();
   const name = m["site.name"]();
@@ -209,6 +210,7 @@
               src={film.src}
               poster={film.poster}
               placeholder={film.placeholder}
+              sizes={filmSizes}
               ariaLabel={film.label}
               backLabel={film.title ?? untitled}
               seed={filmSeed(i)}

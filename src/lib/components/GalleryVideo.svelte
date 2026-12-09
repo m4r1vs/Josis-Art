@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import type { Picture } from "vite-imagetools";
   import { m } from "$lib/paraglide/messages.js";
   import { placeholderImage } from "$lib/placeholder";
   import GalleryFigure from "./GalleryFigure.svelte";
@@ -11,8 +12,10 @@
     infoText?: string;
     /** Optional archival catalog number (e.g., "Fig. 04") */
     catalogNumber?: string;
-    /** Optional poster image URL */
-    poster?: string;
+    /** Optional poster image — supports both @sveltejs/enhanced-img Picture objects and URL strings */
+    poster?: Picture | string;
+    /** Responsive sizes attribute when using enhanced poster images */
+    sizes?: string;
     /** Accessible description for screen readers */
     ariaLabel?: string;
     /** Optional museum mat/pedestal border around the video */
@@ -36,6 +39,7 @@
     infoText,
     catalogNumber,
     poster,
+    sizes = "(min-width: 1024px) 800px, 100vw",
     ariaLabel,
     framed = false,
     pictureFrame = false,
@@ -48,31 +52,82 @@
 
   let video: HTMLVideoElement;
   let paused = $state(true);
+  let shouldLoad = $state(false);
+  let preload = $state<"none" | "metadata">("none");
+  let hasLoadedData = $state(false);
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
 
   // Set once the visitor pauses by hand; scrolling back into view then won't restart the loop
   let pausedByVisitor = false;
 
-  // Loop silently while on screen (so off-screen videos aren't downloaded or decoded), and only
-  // for visitors who have not asked for reduced motion
+  // Defer attaching the video src until near the viewport, and loop silently while on screen
+  // only for visitors who have not asked for reduced motion
   onMount(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // With a poster, skip downloading MP4 bytes until the visitor clicks Play.
+      // Without a poster, fetch metadata near the viewport so the frame does not stay blank.
+      if (poster) return;
 
-    const observer = new IntersectionObserver(
+      const proximityObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          preload = "metadata";
+          shouldLoad = true;
+          proximityObserver.disconnect();
+        },
+        { rootMargin: "200px 0px" }
+      );
+      proximityObserver.observe(video);
+      return () => proximityObserver.disconnect();
+    }
+
+    const proximityObserver = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) video.pause();
-        else if (!pausedByVisitor) video.play().catch(() => {});
+        if (!entry.isIntersecting) return;
+        shouldLoad = true;
+        proximityObserver.disconnect();
+      },
+      { rootMargin: "200px 0px" }
+    );
+    proximityObserver.observe(video);
+
+    let isIntersecting = false;
+    const playbackObserver = new IntersectionObserver(
+      ([entry]) => {
+        isIntersecting = entry.isIntersecting;
+        if (!entry.isIntersecting) {
+          video.pause();
+        } else if (!pausedByVisitor) {
+          if (!shouldLoad) {
+            shouldLoad = true;
+            void tick().then(() => {
+              if (video && isIntersecting && !pausedByVisitor) {
+                video.play().catch(() => {});
+              }
+            });
+          } else {
+            video.play().catch(() => {});
+          }
+        }
       },
       { threshold: 0.25 }
     );
-    observer.observe(video);
-    return () => observer.disconnect();
+    playbackObserver.observe(video);
+
+    return () => {
+      proximityObserver.disconnect();
+      playbackObserver.disconnect();
+    };
   });
 
   // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
-  function togglePlayback() {
+  async function togglePlayback() {
+    if (!shouldLoad) {
+      shouldLoad = true;
+      await tick();
+    }
     pausedByVisitor = !paused;
     paused = !paused;
   }
@@ -110,27 +165,57 @@
   placardAction={turnable ? undefined : placardButton}
   backAction={turnable ? casingButton : undefined}
 >
-  <video
-    bind:this={video}
-    bind:paused
-    class="artwork-media"
-    {src}
-    {poster}
-    {width}
-    {height}
-    style:background-image={placeholder
-      ? placeholderImage(placeholder, width ?? 16, height ?? 9)
-      : undefined}
-    loop
-    muted
-    playsinline
-    disablepictureinpicture
-    preload="metadata"
-    aria-label={computedAriaLabel}
-  ></video>
+  <div class="video-frame">
+    <video
+      bind:this={video}
+      bind:paused
+      class="artwork-media"
+      src={shouldLoad ? src : undefined}
+      {width}
+      {height}
+      style:background-image={placeholder
+        ? placeholderImage(placeholder, width ?? 16, height ?? 9)
+        : undefined}
+      loop
+      muted
+      playsinline
+      disablepictureinpicture
+      {preload}
+      aria-label={computedAriaLabel}
+      onloadeddata={() => (hasLoadedData = true)}
+    ></video>
+    {#if poster && !hasLoadedData}
+      <div class="video-poster" aria-hidden="true">
+        {#if typeof poster === "string"}
+          <img src={poster} alt="" loading="lazy" decoding="async" />
+        {:else}
+          <enhanced:img src={poster} alt="" {sizes} loading="lazy" decoding="async" />
+        {/if}
+      </div>
+    {/if}
+  </div>
 </GalleryFigure>
 
 <style>
+  .video-frame {
+    position: relative;
+    width: 100%;
+  }
+
+  .video-poster {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .video-poster :global(picture),
+  .video-poster :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   .artwork-media {
     background-color: var(--surface-color);
   }
