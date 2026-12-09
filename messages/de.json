@@ -82,5 +82,19 @@
   },
   "nav": {
     "language": "Sprache"
+  },
+  "gallery": {
+    "canvas_label": "Interaktiver 3D-Ausstellungsraum",
+    "open_card": "{name}: Visitenkarte öffnen",
+    "close_card": "Visitenkarte schließen",
+    "bay_indicators": "Ausstellungsbereiche",
+    "bay_label": "Ausstellungsbereich {number}",
+    "contact_links": "Kontaktlinks",
+    "artwork_index": "Werkverzeichnis",
+    "focus_artwork": "{title} fokussieren",
+    "flip_artwork": "{title} umdrehen",
+    "previous_work": "Vorheriges Werk",
+    "next_work": "Nächstes Werk",
+    "play_film": "{action}: {title}"
   }
 }
