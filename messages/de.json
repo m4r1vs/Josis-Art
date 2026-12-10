@@ -20,11 +20,17 @@
     "films_heading": "Filme",
     "untitled": "Ohne Titel",
     "glass_alt": "Abstrakte Komposition aus grauen, schwarzen und rosafarbenen Schichten mit gelben Spuren und einem schlanken Weinglas",
+    "glass_item_label": "Abstrakte Komposition mit Weinglas",
     "yellow_alt": "Abstrakte Komposition aus geschichteten gelben, ockerfarbenen und violetten Texturen mit senkrechten Streifen und blassen Kreisen",
+    "yellow_item_label": "Abstrakte Komposition in Gelb, Ocker und Violett",
     "spoon_alt": "Ein silberner Löffel vor einem verschwommenen grün, türkis und rosa karierten Muster",
+    "spoon_item_label": "Silberner Löffel vor kariertem Muster",
     "lettering_alt": "Schwarz-Weiß-Druck: wellige waagerechte Linien bilden die Worte „11 qm. Nichtraucherhaus mit 460 € kalt“",
+    "lettering_item_label": "Schwarz-Weiß-Druck mit welligem Schriftzug",
     "eye_alt": "Schwarz-Weiß-Druck: ein Auge, das aus fließenden, wellenartigen Linien hervorblickt",
+    "eye_item_label": "Schwarz-Weiß-Druck eines Auges",
     "table_alt": "Schwarz-Weiß-Druck: ein gedeckter Tisch mit Tassen, Gläsern, einer Flasche und einem Teller mit Essen",
+    "table_item_label": "Schwarz-Weiß-Druck eines gedeckten Tisches",
     "hands_label": "Animierte Bleistiftzeichnung von Händen",
     "kiss_label": "Animierte Bleistiftzeichnung zweier sich küssender Gesichter",
     "whale_label": "Animation: zwei Wale schwimmen durch grünes, von Lichtstrahlen durchzogenes Wasser"
@@ -73,12 +79,16 @@
   },
   "frame": {
     "turn_over": "Umdrehen",
-    "turn_back": "Zurückdrehen"
+    "turn_over_item": "Umdrehen: {item}",
+    "turn_back": "Zurückdrehen",
+    "turn_back_item": "Zurückdrehen: {item}"
   },
   "video": {
     "default_label": "Videoinstallation",
     "play": "Abspielen",
-    "pause": "Pause"
+    "play_item": "Abspielen: {item}",
+    "pause": "Pause",
+    "pause_item": "Pause: {item}"
   },
   "nav": {
     "language": "Sprache"
