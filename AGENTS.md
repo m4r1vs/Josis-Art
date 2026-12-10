@@ -4,7 +4,7 @@
 
 - **Project Name:** `josis-art` (Josi's Art)
 - **Live URL:** [https://josis.art](https://josis.art)
-- **Repository:** `git@gitlab.com:m4r1vs/JosisArt.git` (`master` branch)
+- **Repository:** `git@github.com:m4r1vs/Josis-Art.git` (`master` branch)
 - **Current Status:** The landing page (`/`) is a flippable business card for the artist **Josepha Katharina Espirito Santo** (back: name, email, Instagram `https://www.instagram.com/josis.atelier/` + PayPal `https://www.paypal.me/josephaesanto` on paper; front, **shown first**: a full-bleed artwork, `src/lib/assets/card/card-image.png`), with 3D tilt, swipe-to-flip, a fly-in intro (the card drops in artwork side up and, while landing, makes one full turn to the right past the contact side) and ~0.4 mm card thickness. Scrolling throws the card out the way it flew in (shrinking as it goes) while the framed first picture scrolls up into view beneath it and the textured wall zooms in; below it, the same page shows the rest of the work (6 pictures in total, 3 films; no visible headings or placards) with the gallery components, each hung in a CSS picture frame that can be turned over (click / Enter / swipe) to show the back of the frame: plywood with a sticker carrying the artwork's name (films show the back of a television instead, with the name on its rating label). The old `/work` URL permanently redirects to `/#work`. `/demo` is a **frozen prototype** of the gallery design system ("Reforma 1969" white-cube look) and keeps its own older copy ("Josi's Art"); do not update it when changing the site's identity. All pages are fully translated (`en` / `de`). Technical identifiers keep the `josis` names (domain `josis.art`, package `josis-art`, repo).
 
 ---
@@ -223,22 +223,21 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
 | `bun run check` | `prettier --check . && eslint . && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` | Full quality gate (formatting, linting, types) — also run by `lefthook` on `pre-commit` |
 | `bun run format` | `prettier --write .` | Format codebase with Prettier |
 | `bun run lint` | `prettier --check . && eslint .` | Check formatting and ESLint rules |
-| `postinstall` | `if command -v bun2nix …; then bun2nix -o bun.nix; fi` | Regenerates `bun.nix` whenever dependencies are installed/updated; skipped when `bun2nix` is not installed (see 5.2) |
+| `postinstall` | `if command -v bun2nix …; then bun2nix -o bun.nix; fi` | Regenerates `bun.nix` whenever dependencies are installed/updated; guarded so installs without devDependencies still succeed |
 
-### 5.2 DigitalOcean App Platform Deployment (Production)
-- **Live Domain:** `https://josis.art`
-- **Source:** Pulls latest `HEAD` from Git.
-- **Build Command:** Runs `build-bin` (`vite build && bun build --compile --outfile=server-bin --target=bun ./build/index.js`), which generates both the `./build` directory (including `./build/index.js` and precompressed static/client assets) and `./server-bin`.
-- **Buildpack pitfall:** after the build, the DO Bun buildpack prunes devDependencies (a production install), which still runs the root `postinstall`. Because `bun2nix` is a devDependency, the `postinstall` must stay guarded (`command -v bun2nix`), otherwise the prune exits 127 and the deploy fails with no visible error output.
-- **Run Command:** `bun run ./build/index.js`
-  - Starts the `svelte-adapter-bun` HTTP server directly from `./build/index.js`, serving both SSR routes and static/client assets from `./build/client` and `./build/prerendered`.
-- **Environment Variables Recognized by the Server (`svelte-adapter-bun` & SvelteKit):**
-  - `PORT` (defaults to `3000` if unset)
-  - `HOST` (defaults to `0.0.0.0` if unset)
-  - `ORIGIN` (used by SvelteKit CSRF protection and `src/routes/+layout.server.ts`, e.g. `https://josis.art`)
-  - `PROTOCOL_HEADER` / `HOST_HEADER` (optional proxy headers if needed behind reverse proxies)
+### 5.2 Nixner Deployment (Production)
+- **Live Domain:** `https://josis.art` (`www.josis.art` 301-redirects to `https://josis.art`)
+- **Hosting:** Hosted on `nixner` (GCP NixOS VM) via `configured.server.services.bun-sites` (`hosts/nixner/sites.nix`, site `josis-art`, binary `josis-art`), behind Nginx (ACME TLS + Brotli) over a Unix domain socket.
+- **Deployment Mechanism:** Push-deployed via Nix (`nix build` → `nix copy` → restricted `deploy` SSH wrapper activating `/nix/var/nix/profiles/sites/josis-art` and restarting `site-josis-art.service`).
+- **Environment Variables Injected by `bun-sites`:**
+  - `NODE_ENV=production`
+  - `ORIGIN=https://josis.art` (used by SvelteKit CSRF protection and `src/routes/+layout.server.ts`)
+  - `SOCKET_PATH=/run/site-josis-art/server.sock` (bound natively by `svelte-adapter-bun`)
+- **Server Documentation (`NixConfig`):**
+  - [Server & Deployment Architecture (`DEPLOYMENT.md`)](https://github.com/m4r1vs/NixConfig/blob/main/nixos-modules/server/docs/DEPLOYMENT.md)
+  - [Hosting Bun/SvelteKit Apps (`BUN-APPS.md`)](https://github.com/m4r1vs/NixConfig/blob/main/nixos-modules/server/docs/BUN-APPS.md)
 
 ### 5.3 Nix Flake (`flake.nix`)
 - Originally scaffolded from `marius.niveri.dev` (`homepage-server`).
-- Provides a reproducible `devShell` with `bun`, `lefthook`, and `ORIGIN = "http://localhost:5173"`.
+- Provides a reproducible `devShell` with `bun`, `lefthook`, and `ORIGIN = "http://localhost:5173"`, plus a `bun2nix` package derivation.
 - Note: `bun2nix` is a devDependency, so a normal `bun install` provides it to the `postinstall` script; the `command -v` guard only skips regeneration when devDependencies are absent.
