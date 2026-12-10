@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import type { Picture } from "vite-imagetools";
   import { m } from "$lib/paraglide/messages.js";
   import { placeholderImage } from "$lib/placeholder";
   import { registerVideo, type VideoBudgetController } from "$lib/video-budget";
@@ -14,8 +15,10 @@
     infoText?: string;
     /** Optional archival catalog number (e.g., "Fig. 04") */
     catalogNumber?: string;
-    /** Optional poster image URL */
-    poster?: string;
+    /** Optional poster image — supports both @sveltejs/enhanced-img Picture objects and URL strings */
+    poster?: Picture | string;
+    /** Responsive sizes attribute when using enhanced poster images */
+    sizes?: string;
     /** Accessible description for screen readers */
     ariaLabel?: string;
     /** Optional museum mat/pedestal border around the video */
@@ -40,6 +43,7 @@
     infoText,
     catalogNumber,
     poster,
+    sizes = "(min-width: 1024px) 800px, 100vw",
     ariaLabel,
     framed = false,
     pictureFrame = false,
@@ -53,14 +57,16 @@
   let video: HTMLVideoElement;
   let paused = $state(true);
   let isMobile = $state(false);
-  let nearViewport = $state(false);
+  let shouldLoad = $state(false);
+  let preload = $state<"none" | "metadata">("none");
+  let hasLoadedData = $state(false);
   let controller: VideoBudgetController | undefined;
 
   let computedAriaLabel = $derived(ariaLabel ?? infoText ?? m["video.default_label"]());
   const activeSrc = $derived(isMobile && mobileSrc ? mobileSrc : src);
 
-  // Select the 720p mobile encode on small viewports, defer metadata loading until near the
-  // viewport, and coordinate playback via video-budget so only the most-visible film plays at once
+  // Select the 720p mobile encode on small viewports, defer attaching the video src until near
+  // the viewport, and coordinate playback via video-budget so only the most-visible film plays at once
   onMount(() => {
     const mobileQuery = window.matchMedia("(max-width: 767px)");
     isMobile = mobileQuery.matches;
@@ -70,28 +76,48 @@
     mobileQuery.addEventListener("change", onMobileChange);
 
     const autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let playRequested = false;
+
     controller = registerVideo({
       element: video,
       autoplay,
       play: () => {
-        nearViewport = true;
-        video.play().catch(() => {});
+        playRequested = true;
+        if (!shouldLoad) {
+          shouldLoad = true;
+          void tick().then(() => {
+            if (video && playRequested) {
+              video.play().catch(() => {});
+            }
+          });
+        } else {
+          video.play().catch(() => {});
+        }
       },
       pause: () => {
+        playRequested = false;
         video.pause();
       }
     });
 
-    const preloadObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          nearViewport = true;
-          preloadObserver.disconnect();
-        }
-      },
-      { rootMargin: "250px 0px", threshold: 0 }
-    );
-    preloadObserver.observe(video);
+    // For reduced motion with a poster, skip attaching src on scroll so zero MP4 bytes download
+    // until the visitor clicks Play. Without a poster, fetch metadata near the viewport so the
+    // frame does not stay blank.
+    let proximityObserver: IntersectionObserver | undefined;
+    if (autoplay || !poster) {
+      proximityObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          if (!autoplay) {
+            preload = "metadata";
+          }
+          shouldLoad = true;
+          proximityObserver?.disconnect();
+        },
+        { rootMargin: "250px 0px", threshold: 0 }
+      );
+      proximityObserver.observe(video);
+    }
 
     const visibilityObserver = new IntersectionObserver(
       ([entry]) => {
@@ -104,7 +130,7 @@
 
     return () => {
       mobileQuery.removeEventListener("change", onMobileChange);
-      preloadObserver.disconnect();
+      proximityObserver?.disconnect();
       visibilityObserver.disconnect();
       controller?.unregister();
       controller = undefined;
@@ -114,9 +140,12 @@
   // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
-  function togglePlayback() {
+  async function togglePlayback() {
     if (paused) {
-      nearViewport = true;
+      if (!shouldLoad) {
+        shouldLoad = true;
+        await tick();
+      }
       if (controller) {
         controller.requestManualPlay();
       } else {
@@ -162,27 +191,57 @@
   placardAction={turnable ? undefined : placardButton}
   backAction={turnable ? casingButton : undefined}
 >
-  <video
-    bind:this={video}
-    bind:paused
-    class="artwork-media"
-    src={activeSrc}
-    {poster}
-    {width}
-    {height}
-    style:background-image={placeholder
-      ? placeholderImage(placeholder, width ?? 16, height ?? 9)
-      : undefined}
-    loop
-    muted
-    playsinline
-    disablepictureinpicture
-    preload={nearViewport ? "metadata" : "none"}
-    aria-label={computedAriaLabel}
-  ></video>
+  <div class="video-frame">
+    <video
+      bind:this={video}
+      bind:paused
+      class="artwork-media"
+      src={shouldLoad ? activeSrc : undefined}
+      {width}
+      {height}
+      style:background-image={placeholder
+        ? placeholderImage(placeholder, width ?? 16, height ?? 9)
+        : undefined}
+      loop
+      muted
+      playsinline
+      disablepictureinpicture
+      {preload}
+      aria-label={computedAriaLabel}
+      onloadeddata={() => (hasLoadedData = true)}
+    ></video>
+    {#if poster && !hasLoadedData}
+      <div class="video-poster" aria-hidden="true">
+        {#if typeof poster === "string"}
+          <img src={poster} alt="" loading="lazy" decoding="async" />
+        {:else}
+          <enhanced:img src={poster} alt="" {sizes} loading="lazy" decoding="async" />
+        {/if}
+      </div>
+    {/if}
+  </div>
 </GalleryFigure>
 
 <style>
+  .video-frame {
+    position: relative;
+    width: 100%;
+  }
+
+  .video-poster {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .video-poster :global(picture),
+  .video-poster :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   .artwork-media {
     background-color: var(--surface-color);
   }
