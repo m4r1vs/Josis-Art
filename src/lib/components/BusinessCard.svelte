@@ -21,7 +21,20 @@
   let turns = $state(0);
   let dragAngle = $state(0);
   let dragging = $state(false);
+  let backFontReady = $state(false);
   const flipped = $derived(((turns % 2) + 2) % 2 === 1);
+
+  function watchBackFont(node: HTMLElement) {
+    const controller = new AbortController();
+    const ready = () => {
+      backFontReady = true;
+      controller.abort();
+    };
+    for (const type of ["pointerenter", "pointerdown", "focusin"] as const) {
+      node.addEventListener(type, ready, { once: true, passive: true, signal: controller.signal });
+    }
+    return () => controller.abort();
+  }
 
   let inner = $state<HTMLElement>();
   let frontButton = $state<HTMLButtonElement>();
@@ -29,6 +42,7 @@
 
   /** Turns the card; focus follows to the newly visible face if it was on the card */
   async function flip(direction: 1 | -1 = 1) {
+    backFontReady = true;
     const focusWasOnCard = inner?.contains(document.activeElement) ?? false;
     turns += direction;
     if (!focusWasOnCard) return;
@@ -58,6 +72,7 @@
 
   function onDrag(dx: number, width: number) {
     if (reducedMotion()) return;
+    backFontReady = true;
     dragging = true;
     dragAngle = Math.max(-180, Math.min(180, (dx / width) * 180));
   }
@@ -77,7 +92,9 @@
   class="card-stage"
   class:intro
   class:is-dragging={dragging}
+  class:back-font-ready={backFontReady || dragging || flipped}
   style:--flip-angle="{turns * 180 + dragAngle}deg"
+  {@attach watchBackFont}
   {@attach tilt()}
   {@attach swipe({ onDrag, onRelease })}
   {@attach cardIntro()}
@@ -432,6 +449,16 @@
       var(--paper);
     border: 1px solid var(--border-color);
     transform: rotateY(180deg) translateZ(calc(var(--card-depth) / 2));
+  }
+
+  /* Defer Reforma1969 on the turned-away contact side until the visitor interacts with the card */
+  .card-stage.back-font-ready .face.back {
+    font-family: var(--font-serif);
+  }
+
+  .card-stage:not(.back-font-ready) .face.back {
+    --font-serif: var(--font-serif-fallback);
+    font-family: var(--font-serif-fallback);
   }
 
   /* Soft sheen drifting with the tilt (x mirrored: the back face is rotated), under the text */
