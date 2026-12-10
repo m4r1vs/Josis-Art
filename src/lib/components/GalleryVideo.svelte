@@ -115,6 +115,7 @@
   const turnable = $derived(pictureFrame && backLabel !== undefined);
 
   function togglePlayback() {
+    if (!video) return;
     if (paused) {
       nearViewport = true;
       if (controller) {
@@ -164,7 +165,8 @@
 >
   <video
     bind:this={video}
-    bind:paused
+    onplay={() => (paused = false)}
+    onpause={() => (paused = true)}
     class="artwork-media"
     src={activeSrc}
     {poster}
@@ -342,5 +344,19 @@
     .tv-led {
       display: none;
     }
+  }
+
+  /* When the Three.js exhibition canvas is active, the casing button is rendered in Three.js
+     attached to the 3D TV back; keep the semantic DOM button interactive and focusable in place
+     without painting an unattached DOM overlay */
+  :global(.webgl-active) .tv-button,
+  :global(.webgl-active) .tv-button:hover {
+    color: transparent;
+    text-shadow: none;
+  }
+
+  :global(.webgl-active) .tv-button-cap,
+  :global(.webgl-active) .tv-led {
+    opacity: 0;
   }
 </style>
