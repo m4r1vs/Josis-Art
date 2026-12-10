@@ -186,12 +186,23 @@
             virtualHosts."${cfg.domain}" = {
               forceSSL = true;
               useACMEHost = cfg.acmeHost;
+              extraConfig = ''
+                add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+                add_header X-Content-Type-Options "nosniff" always;
+                add_header X-Frame-Options "DENY" always;
+                add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+                add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+              '';
               locations."/" = {
                 proxyPass =
                   if (cfg.port != null)
                   then "http://127.0.0.1:${toString cfg.port}"
                   else "http://unix:/run/homepage-server/homepage.sock";
                 extraConfig = ''
+                  proxy_hide_header X-Content-Type-Options;
+                  proxy_hide_header X-Frame-Options;
+                  proxy_hide_header Referrer-Policy;
+                  proxy_hide_header Permissions-Policy;
                   proxy_set_header Host $host;
                   proxy_set_header X-Real-IP $remote_addr;
                   proxy_http_version 1.1;
