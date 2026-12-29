@@ -1,5 +1,28 @@
 # AGENTS.md — Technical Reference for Josi's Art (`josis-art`)
 
+## 0. Agent Operating Rules & Working with Josi
+
+### 0.1 Local Runtime (Always Use Bun-Only Mode)
+- **Always run Vite and project scripts in Bun-only mode:** use `bun --bun run dev`, `bun --bun run build`, `bun --bun run preview`, and `bun --bun run check` (or work inside the Nix `devShell`, which only provides `bun`).
+- **Why:** `project.inlang/plugins/*-stub.js` are imported by `@inlang/sdk` via `data:application/javascript,...` URLs that re-export bare `@inlang/*` specifiers. Plain `bun run dev` on machines that also have `node` on `PATH` follows Vite's `#!/usr/bin/env node` shebang, which fails with `ERR_UNSUPPORTED_RESOLVE_REQUEST` and causes SSR `500` errors (`m.site.name is not a function`). Running with `bun --bun` keeps everything in Bun and resolves the stubs cleanly.
+- **Older Bun fallback (`< 1.3`):** Vite 8 checks `process.versions.node` (`>= 20.19` or `>= 22.12`). If a host has an older Bun binary (e.g. `1.2.14`, reporting `22.6.0`) that fails Vite's startup check, either upgrade Bun or run under Node `22.12+` with a temporary external ESM `registerHooks` `--import` loader (outside the repo, e.g. in a scratch folder) that resolves bare specifiers from `data:` `parentURL`s relative to `<repo>/package.json`. Never modify `project.inlang/plugins/*` for local workarounds.
+- **Paraglide `.gitignore` gotcha:** Paraglide/Inlang automatically rewrites `project.inlang/.gitignore` on startup (removing `!plugins/`). Always check `git status` and restore `project.inlang/.gitignore` (`git checkout -- project.inlang/.gitignore`) before committing so the plugin stubs stay tracked.
+
+### 0.2 Git Workflow (Direct Commit & Push to `master`)
+- Always **commit directly and push straight to `master`** after verifying your changes (no feature branches or PRs needed unless explicitly requested).
+- Before committing, run the quality gate (`bun --bun run check`, or `bun run check` if using the Node fallback) and verify `git status` contains only intended changes.
+
+### 0.3 Working with Josi (Artist & Site Owner)
+Once the development environment is stable, **Josi herself** will operate you directly to evolve her website.
+- **Who she is:** Josi has **no software development background**, but she has a **strong eye for visual design**. Communicate clearly in plain, everyday language (matching her language, typically German) without coding jargon, and handle all technical details (local servers, builds, Git commits/pushes, asset optimization) invisibly in the background.
+- **Never make unilateral design decisions:** Your role is to help Josi shape her website *exactly* the way she wants it — not to impose your own taste. You may suggest better ways to communicate or explore ideas and ask clarifying questions, but **do not decide visual design choices on your own** (layout, colors, typography, spacing, imagery, motion, or mood always belong to Josi).
+- **Proactively offer and use visual collaboration methods:**
+  1. **Ask for reference examples:** Invite Josi to share links or screenshots of existing websites she likes (or dislikes) and ask what specifically appeals to her about them (layout, rhythm, typography, atmosphere, interaction).
+  2. **Interactive local element-picker / annotation mode:** Offer to launch the website locally in a review mode where Josi can hover and select any element directly with her cursor and type feedback in the context of that exact element. Read that element-scoped context (element/component identity + her note) and implement the requested change directly.
+  3. **Show multiple prototypes:** When exploring a new section, layout, or visual direction, build and present **several distinct prototypes** (e.g. 2–3 visual variants) and ask Josi which one she likes best — or which pieces from each variant she wants to combine.
+
+---
+
 ## 1. Project Overview
 
 - **Project Name:** `josis-art` (Josi's Art)
@@ -208,21 +231,24 @@ Everything is defined globally in `src/routes/+layout.svelte` (`body` uses `min-
 
 ### 4.7 Development Server Notes
 - `vite.config.ts` uses filesystem polling (`usePolling: true`, `interval: 100`, ignoring `**/.direnv/**`) for reliable HMR across environments.
+- Always launch Vite in **Bun-only mode** (`bun --bun run dev`, see `§0.1`) so Paraglide's plugin stubs resolve cleanly without Node `data:`-URL resolution errors.
 
 ---
 
 ## 5. Build, Scripts & Deployment
 
 ### 5.1 NPM / Bun Scripts (`package.json`)
+> Prefer `bun --bun run <script>` (Bun-only mode, see `§0.1`) on hosts that also have Node.js on `PATH`.
+
 | Script | Command | Purpose |
 | :--- | :--- | :--- |
-| `bun run dev` | `vite dev` | Start local development server (default `http://localhost:5173`) |
-| `bun run build` | `vite build` | Build production SvelteKit bundle into `./build` (via `svelte-adapter-bun`) |
-| `bun run build-bin` | `vite build && bun build --compile --outfile=server-bin --target=bun ./build/index.js` | Build SvelteKit output into `./build` AND compile `./build/index.js` into a standalone `./server-bin` binary |
-| `bun run preview` | `vite preview` | Preview production build locally |
-| `bun run check` | `prettier --check . && eslint . && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` | Full quality gate (formatting, linting, types) — also run by `lefthook` on `pre-commit` |
-| `bun run format` | `prettier --write .` | Format codebase with Prettier |
-| `bun run lint` | `prettier --check . && eslint .` | Check formatting and ESLint rules |
+| `bun --bun run dev` | `vite dev` | Start local development server (default `http://localhost:5173`) |
+| `bun --bun run build` | `vite build` | Build production SvelteKit bundle into `./build` (via `svelte-adapter-bun`) |
+| `bun --bun run build-bin` | `vite build && bun build --compile --outfile=server-bin --target=bun ./build/index.js` | Build SvelteKit output into `./build` AND compile `./build/index.js` into a standalone `./server-bin` binary |
+| `bun --bun run preview` | `vite preview` | Preview production build locally |
+| `bun --bun run check` | `prettier --check . && eslint . && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json` | Full quality gate (formatting, linting, types) — also run by `lefthook` on `pre-commit` |
+| `bun --bun run format` | `prettier --write .` | Format codebase with Prettier |
+| `bun --bun run lint` | `prettier --check . && eslint .` | Check formatting and ESLint rules |
 | `postinstall` | `if command -v bun2nix …; then bun2nix -o bun.nix; fi` | Regenerates `bun.nix` whenever dependencies are installed/updated; guarded so installs without devDependencies still succeed |
 
 ### 5.2 Nixner Deployment (Production)
