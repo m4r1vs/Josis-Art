@@ -52,6 +52,7 @@
     --text-color-light: #161615;
     --muted-color-light: #666560;
     --border-color-light: #dcd9d0;
+    --control-border-color-light: #87847b;
     --accent-color-light: #994d38;
     --wall-vignette-light: radial-gradient(
       ellipse at 50% 18%,
@@ -78,6 +79,7 @@
     --text-color-dark: #f0eee9;
     --muted-color-dark: #9e9c94;
     --border-color-dark: #2c2b28;
+    --control-border-color-dark: #73716a;
     --accent-color-dark: #e07a5f;
     --wall-vignette-dark: radial-gradient(
       ellipse at 50% 18%,
@@ -101,6 +103,7 @@
     --text-color: var(--text-color-light);
     --muted-color: var(--muted-color-light);
     --border-color: var(--border-color-light);
+    --control-border-color: var(--control-border-color-light);
     --accent-color: var(--accent-color-light);
     --wall-vignette: var(--wall-vignette-light);
     --wall-texture: var(--wall-texture-light);
@@ -138,6 +141,7 @@
       --text-color: var(--text-color-dark);
       --muted-color: var(--muted-color-dark);
       --border-color: var(--border-color-dark);
+      --control-border-color: var(--control-border-color-dark);
       --accent-color: var(--accent-color-dark);
       --wall-vignette: var(--wall-vignette-dark);
       --wall-texture: var(--wall-texture-dark);
@@ -164,6 +168,7 @@
     --text-color: var(--text-color-dark);
     --muted-color: var(--muted-color-dark);
     --border-color: var(--border-color-dark);
+    --control-border-color: var(--control-border-color-dark);
     --accent-color: var(--accent-color-dark);
     --wall-vignette: var(--wall-vignette-dark);
     --wall-texture: var(--wall-texture-dark);

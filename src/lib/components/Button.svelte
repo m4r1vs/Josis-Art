@@ -142,7 +142,7 @@
   .gallery-button.is-secondary {
     background-color: transparent;
     color: var(--text-color);
-    border-color: var(--border-color);
+    border-color: var(--control-border-color, var(--muted-color));
   }
 
   .gallery-button.is-secondary:hover:not(:disabled):not(.is-disabled) {
