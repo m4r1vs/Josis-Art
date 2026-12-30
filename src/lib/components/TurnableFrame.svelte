@@ -1,9 +1,13 @@
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
   import { clickGuard } from "$lib/click-guard";
   import { code128 } from "$lib/code128";
   import { m } from "$lib/paraglide/messages.js";
   import { swipe } from "$lib/swipe";
+  import { tilt } from "$lib/tilt.svelte";
+  import { getExhibitionContext } from "$lib/webgl/exhibition-context.svelte";
+
+  const exhibition = getExhibitionContext();
 
   interface Props {
     /** Text of the sticker on the back of the frame (the artwork's name) */
@@ -66,8 +70,10 @@
   let turns = $state(0);
   let dragAngle = $state(0);
   let dragging = $state(false);
+  let hovered = $state(false);
   const flipped = $derived(((turns % 2) + 2) % 2 === 1);
 
+  let stageEl = $state<HTMLElement>();
   let inner = $state<HTMLElement>();
   let frontButton = $state<HTMLButtonElement>();
   let backButton = $state<HTMLButtonElement>();
@@ -75,6 +81,7 @@
   async function flip(direction: 1 | -1 = 1) {
     const focusWasOnFrame = inner?.contains(document.activeElement) ?? false;
     turns += direction;
+    exhibition?.requestRender();
     if (!focusWasOnFrame) return;
     // The target side is `inert` until the DOM update
     await tick();
@@ -93,13 +100,125 @@
     if (reducedMotion()) return;
     dragging = true;
     dragAngle = Math.max(-180, Math.min(180, (dx / width) * 180));
+    exhibition?.requestRender();
   }
 
   function onRelease(direction: -1 | 0 | 1) {
     dragging = false;
     dragAngle = 0;
     if (direction !== 0) flip(direction);
+    else exhibition?.requestRender();
   }
+
+  onMount(() => {
+    if (!exhibition || !stageEl) return;
+
+    const getMediaEl = () =>
+      stageEl?.querySelector<HTMLImageElement | HTMLVideoElement>(".artwork-media") ?? null;
+    const getBackButtonEl = () => stageEl?.querySelector<HTMLButtonElement>(".tv-button") ?? null;
+
+    let tvBtnHovered = false;
+    let tvBtnPressed = false;
+
+    const unregister = exhibition.registerFrame({
+      id,
+      stageEl,
+      back,
+      label,
+      seed,
+      getMediaEl,
+      getTurns: () => turns,
+      getDragAngle: () => dragAngle,
+      isDragging: () => dragging,
+      isHovered: () => hovered,
+      isFlipped: () => flipped,
+      isVideoPaused: () => {
+        const el = getMediaEl();
+        return el instanceof HTMLVideoElement ? el.paused : true;
+      },
+      getPosterUrl: () => {
+        const el = getMediaEl();
+        return el instanceof HTMLVideoElement ? el.poster || undefined : undefined;
+      },
+      getBackButtonEl,
+      isBackButtonHovered: () => tvBtnHovered,
+      isBackButtonPressed: () => tvBtnPressed
+    });
+
+    const mediaEl = getMediaEl();
+    const backBtnEl = back === "television" ? getBackButtonEl() : null;
+    const onMediaReady = () => exhibition.markMediaDirty(id);
+    const onVideoStateChange = () => {
+      exhibition.markBackDirty(id);
+      exhibition.requestRender();
+    };
+    const onTvBtnEnter = () => {
+      tvBtnHovered = true;
+      exhibition.markBackDirty(id);
+    };
+    const onTvBtnLeave = () => {
+      tvBtnHovered = false;
+      tvBtnPressed = false;
+      exhibition.markBackDirty(id);
+    };
+    const onTvBtnDown = () => {
+      tvBtnPressed = true;
+      exhibition.markBackDirty(id);
+    };
+    const onTvBtnUp = () => {
+      tvBtnPressed = false;
+      exhibition.markBackDirty(id);
+    };
+
+    const onEnter = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") {
+        hovered = true;
+        exhibition.requestRender();
+      }
+    };
+    const onLeave = () => {
+      hovered = false;
+      exhibition.requestRender();
+    };
+    stageEl.addEventListener("pointerenter", onEnter);
+    stageEl.addEventListener("pointerleave", onLeave);
+
+    if (backBtnEl) {
+      backBtnEl.addEventListener("pointerenter", onTvBtnEnter);
+      backBtnEl.addEventListener("pointerleave", onTvBtnLeave);
+      backBtnEl.addEventListener("pointerdown", onTvBtnDown);
+      backBtnEl.addEventListener("pointerup", onTvBtnUp);
+      backBtnEl.addEventListener("pointercancel", onTvBtnUp);
+    }
+
+    if (mediaEl instanceof HTMLImageElement) {
+      mediaEl.addEventListener("load", onMediaReady);
+    } else if (mediaEl instanceof HTMLVideoElement) {
+      mediaEl.addEventListener("loadeddata", onMediaReady);
+      mediaEl.addEventListener("play", onVideoStateChange);
+      mediaEl.addEventListener("pause", onVideoStateChange);
+    }
+
+    return () => {
+      stageEl?.removeEventListener("pointerenter", onEnter);
+      stageEl?.removeEventListener("pointerleave", onLeave);
+      if (backBtnEl) {
+        backBtnEl.removeEventListener("pointerenter", onTvBtnEnter);
+        backBtnEl.removeEventListener("pointerleave", onTvBtnLeave);
+        backBtnEl.removeEventListener("pointerdown", onTvBtnDown);
+        backBtnEl.removeEventListener("pointerup", onTvBtnUp);
+        backBtnEl.removeEventListener("pointercancel", onTvBtnUp);
+      }
+      if (mediaEl instanceof HTMLImageElement) {
+        mediaEl.removeEventListener("load", onMediaReady);
+      } else if (mediaEl instanceof HTMLVideoElement) {
+        mediaEl.removeEventListener("loadeddata", onMediaReady);
+        mediaEl.removeEventListener("play", onVideoStateChange);
+        mediaEl.removeEventListener("pause", onVideoStateChange);
+      }
+      unregister();
+    };
+  });
 </script>
 
 {#snippet sticker()}
@@ -138,6 +257,8 @@
   class:is-dragging={dragging}
   class:is-television={back === "television"}
   style:--turn-angle="{turns * 180 + dragAngle}deg"
+  bind:this={stageEl}
+  {@attach tilt({ maxTilt: 4.5 })}
   {@attach swipe({ onDrag, onRelease })}
 >
   <!-- The shadow the frame casts on the wall: outside the turning part, so it stays on the wall -->
@@ -784,5 +905,75 @@
     .flip-hit:focus-visible {
       outline-color: Highlight;
     }
+  }
+
+  /* When the unified Three.js WebGL exhibition canvas is active, disable isolated CSS 3D flips,
+     perspective stages, shadows, edges, and relief chrome so Three.js drives all 3D geometry
+     with zero WebKit backface artifacts, while keeping semantic DOM hit targets & focus intact */
+  :global(.webgl-active) .turn-stage {
+    perspective: none;
+    transition: none;
+  }
+
+  :global(.webgl-active) .turn-inner {
+    transform: none;
+    transform-style: flat;
+  }
+
+  :global(.webgl-active) .turn-face,
+  :global(.webgl-active) .turn-face.back,
+  :global(.webgl-active) .relief {
+    transform: none;
+    transform-style: flat;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+  }
+
+  :global(.webgl-active) .turn-face.is-hidden {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  :global(.webgl-active) .relief.is-hidden {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  :global(.webgl-active) .turn-shadow,
+  :global(.webgl-active) .edge,
+  :global(.webgl-active) .wall,
+  :global(.webgl-active) .hanger,
+  :global(.webgl-active) .hanger-shadow,
+  :global(.webgl-active) .housing-shadow,
+  :global(.webgl-active) .tv-vents,
+  :global(.webgl-active) .tv-mount,
+  :global(.webgl-active) .tv-ports {
+    display: none;
+  }
+
+  :global(.webgl-active) .turn-face.front :global(.artwork-stage) {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  :global(.webgl-active) .turn-face.front :global(.artwork-media) {
+    opacity: 0;
+  }
+
+  :global(.webgl-active) .turn-face.back,
+  :global(.webgl-active) .is-television .turn-face.back {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  :global(.webgl-active) .sticker {
+    opacity: 0;
+  }
+
+  :global(.webgl-active) .tv-housing {
+    background: transparent;
+    box-shadow: none;
   }
 </style>

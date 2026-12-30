@@ -1,23 +1,35 @@
 import type { Attachment } from "svelte/attachments";
 
-/** `animation-duration` of the paused `hero-*` animations without scroll timelines (ms) */
-const SCRUB_DURATION = 1000;
-
 /**
- * Landing-page hero: scrolling throws the business card out the way it flew in, while the framed
- * painting scrolls up beneath it (see `.hero` in `src/routes/+page.svelte`).
+ * Landing-page hero scroll timeline: tracks normalized scroll progress (0…1 over the first
+ * screen of scrolling) consistently across all browsers without relying on
+ * `@supports (animation-timeline: scroll())`.
  *
- * The motion is a set of CSS animations named `hero-*`. Where scroll-driven animations are
- * supported, CSS links them to the first screen of scrolling (`animation-timeline: scroll(root)`,
- * no script per frame): the card throw plus the zoom of the wall and the first painting, and this
- * attachment only handles focus. Elsewhere only the throw exists, paused with a 1s duration, and
- * this attachment scrubs it (`currentTime`) on scroll.
+ * Feeds the progress to the Three.js WebGL camera & business card timeline (via callback) and
+ * also drives a lightweight CSS custom-property fallback when WebGL is inactive.
  *
  * Keyboard focus landing on the thrown card (e.g. Shift+Tab from the gallery) scrolls back to the
  * top, so the card returns instead of being focused off-screen; focus landing on the frame
  * beneath it scrolls down until the frame is centred (`#work`).
  */
-export function scrollThrow(): Attachment<HTMLElement> {
+
+export interface ScrollThrowOptions {
+  onProgress?: (progress: number) => void;
+}
+
+/** Cubic ease-in for the card throw (matches cubic-bezier(0.32, 0, 0.67, 0)) */
+export function easeInCubic(t: number): number {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * c;
+}
+
+/** Sine ease-in-out for recede and camera approach (matches cubic-bezier(0.37, 0, 0.63, 1)) */
+export function easeInOutSine(t: number): number {
+  const c = Math.min(1, Math.max(0, t));
+  return -(Math.cos(Math.PI * c) - 1) / 2;
+}
+
+export function scrollThrow(options: ScrollThrowOptions = {}): Attachment<HTMLElement> {
   return (node) => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -39,21 +51,33 @@ export function scrollThrow(): Attachment<HTMLElement> {
 
     node.addEventListener("focusin", onFocusIn);
 
-    if (CSS.supports("animation-timeline", "scroll()")) {
-      return () => node.removeEventListener("focusin", onFocusIn);
-    }
-
     let frame = 0;
 
     function update() {
       frame = 0;
-      // The same range as the CSS timeline: the first screen of scrolling (the hero starts the page)
-      const progress = Math.min(1, Math.max(0, -node.getBoundingClientRect().top / innerHeight));
-      // Queried every time: the animations are recreated when their styles change (e.g. the
-      // reduced-motion setting), and pseudo-element animations only show up on the document
-      for (const animation of document.getAnimations()) {
-        if (animation instanceof CSSAnimation && animation.animationName.startsWith("hero-")) {
-          animation.currentTime = progress * SCRUB_DURATION;
+      const vh = window.innerHeight || 1;
+      const progress = reducedMotion.matches
+        ? 0
+        : Math.min(1, Math.max(0, -node.getBoundingClientRect().top / vh));
+
+      options.onProgress?.(progress);
+
+      // Update CSS fallback variables on `.card-throw` (used when WebGL is inactive)
+      const cardThrowEl = node.querySelector<HTMLElement>(".card-throw");
+      if (cardThrowEl) {
+        if (reducedMotion.matches) {
+          cardThrowEl.style.removeProperty("--throw-y");
+          cardThrowEl.style.removeProperty("--throw-rotate");
+          cardThrowEl.style.removeProperty("--throw-scale");
+        } else {
+          const throwT = easeInCubic(progress / 0.85);
+          const recedeT = easeInOutSine(progress / 0.85);
+          const yPx = -(vh * 0.5 + cardThrowEl.offsetHeight) * throwT;
+          const rotDeg = -7 * throwT;
+          const scale = 1 - 0.45 * recedeT;
+          cardThrowEl.style.setProperty("--throw-y", `${yPx.toFixed(1)}px`);
+          cardThrowEl.style.setProperty("--throw-rotate", `${rotDeg.toFixed(2)}deg`);
+          cardThrowEl.style.setProperty("--throw-scale", scale.toFixed(4));
         }
       }
     }
@@ -62,14 +86,20 @@ export function scrollThrow(): Attachment<HTMLElement> {
       if (!frame) frame = requestAnimationFrame(update);
     }
 
+    function onReducedMotionChange() {
+      update();
+    }
+
     update();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule, { passive: true });
+    reducedMotion.addEventListener("change", onReducedMotionChange);
 
     return () => {
       node.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      reducedMotion.removeEventListener("change", onReducedMotionChange);
       cancelAnimationFrame(frame);
     };
   };
