@@ -8,6 +8,8 @@
   interface Props {
     /** Text of the sticker on the back of the frame (the artwork's name) */
     label: string;
+    /** Optional accessible identifier of the artwork or film for flip button labels */
+    itemLabel?: string;
     /** The back: a picture frame's (raw wood, plywood, hanger) or a flat-screen television's */
     back?: "wood" | "television";
     /** The front: the framed artwork (GalleryFigure's `.artwork-stage`) */
@@ -21,7 +23,20 @@
     seed?: number;
   }
 
-  let { label, back = "wood", children, backAction, seed = 0 }: Props = $props();
+  let { label, itemLabel, back = "wood", children, backAction, seed = 0 }: Props = $props();
+
+  const resolvedItemLabel = $derived(itemLabel?.trim() || undefined);
+  const turnOverLabel = $derived(
+    resolvedItemLabel
+      ? m["frame.turn_over_item"]({ item: resolvedItemLabel })
+      : m["frame.turn_over"]()
+  );
+  const turnBackLabel = $derived(
+    resolvedItemLabel
+      ? m["frame.turn_back_item"]({ item: resolvedItemLabel })
+      : m["frame.turn_back"]()
+  );
+  const describeBackWithSticker = $derived(resolvedItemLabel !== label.trim());
 
   /** Deterministic pseudo-random numbers in [0, 1) (mulberry32: integer maths, so the server and
    * every browser agree and hydration matches) */
@@ -149,7 +164,7 @@
       <button
         type="button"
         class="flip-hit"
-        aria-label={m["frame.turn_over"]()}
+        aria-label={turnOverLabel}
         bind:this={frontButton}
         onpointerdown={guard.onpointerdown}
         onpointercancel={guard.onpointercancel}
@@ -176,8 +191,8 @@
       <button
         type="button"
         class="flip-hit"
-        aria-label={m["frame.turn_back"]()}
-        aria-describedby="{id}-label"
+        aria-label={turnBackLabel}
+        aria-describedby={describeBackWithSticker ? `${id}-label` : undefined}
         bind:this={backButton}
         onpointerdown={guard.onpointerdown}
         onpointercancel={guard.onpointercancel}
