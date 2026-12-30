@@ -722,7 +722,11 @@
         visibility 0s;
     }
 
-    /* Flat: the boxes lie on the back */
+    /* Flat: the boxes lie on the back, above .flip-hit (z-index: 1) so .back-action stays clickable */
+    .relief {
+      z-index: 2;
+    }
+
     .relief,
     .box {
       transform: none;

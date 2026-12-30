@@ -223,6 +223,7 @@
               mobileSrc={film.mobileSrc}
               poster={film.poster}
               placeholder={film.placeholder}
+              infoText={film.title}
               ariaLabel={film.label}
               backLabel={film.title ?? untitled}
               seed={filmSeed(i)}
