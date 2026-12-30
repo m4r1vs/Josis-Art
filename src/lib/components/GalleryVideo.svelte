@@ -111,8 +111,16 @@
     };
   });
 
-  // Turnable frames show a television's back, where Play / Pause becomes a button on the casing
+  // Turnable frames show a television's back, which also has a Play / Pause button on the casing
   const turnable = $derived(pictureFrame && backLabel !== undefined);
+  const controlTitle = $derived(backLabel ?? infoText);
+  const controlLabel = $derived(
+    controlTitle
+      ? paused
+        ? m["video.play_named"]({ title: controlTitle })
+        : m["video.pause_named"]({ title: controlTitle })
+      : undefined
+  );
 
   function togglePlayback() {
     if (paused) {
@@ -131,14 +139,20 @@
 </script>
 
 {#snippet placardButton()}
-  <button type="button" class="playback-toggle" onclick={togglePlayback}>
+  <button type="button" class="playback-toggle" aria-label={controlLabel} onclick={togglePlayback}>
     {paused ? m["video.play"]() : m["video.pause"]()}
   </button>
 {/snippet}
 
 <!-- A push button with an embossed label and a status light, on the television's back -->
 {#snippet casingButton()}
-  <button type="button" class="tv-button" class:is-playing={!paused} onclick={togglePlayback}>
+  <button
+    type="button"
+    class="tv-button"
+    class:is-playing={!paused}
+    aria-label={controlLabel}
+    onclick={togglePlayback}
+  >
     <span class="tv-button-cap" aria-hidden="true"><span class="tv-button-icon"></span></span>
     <!-- Both words share one cell, so the button keeps the longer one's width when the action
          changes; the hidden one is left out of the accessible name -->
@@ -159,7 +173,7 @@
   {backLabel}
   {seed}
   back="television"
-  placardAction={turnable ? undefined : placardButton}
+  placardAction={placardButton}
   backAction={turnable ? casingButton : undefined}
 >
   <video
@@ -188,6 +202,10 @@
   }
 
   .playback-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
     min-height: 1.5rem;
     padding: 0 0.25rem;
     border: none;
@@ -200,6 +218,13 @@
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
+  }
+
+  @media (pointer: coarse) {
+    .playback-toggle {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
   }
 
   .playback-toggle:hover {
@@ -332,6 +357,15 @@
   }
 
   @media (forced-colors: active) {
+    .playback-toggle {
+      color: ButtonText;
+    }
+
+    .playback-toggle:focus-visible,
+    .tv-button:focus-visible {
+      outline-color: Highlight;
+    }
+
     .tv-button {
       padding: 0.25rem 0.5rem;
       border: 1px solid ButtonText;

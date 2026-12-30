@@ -78,7 +78,9 @@
   "video": {
     "default_label": "Gallery video installation",
     "play": "Play",
-    "pause": "Pause"
+    "pause": "Pause",
+    "play_named": "Play {title}",
+    "pause_named": "Pause {title}"
   },
   "nav": {
     "language": "Language"

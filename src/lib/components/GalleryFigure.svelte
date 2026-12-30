@@ -27,7 +27,7 @@
     children: Snippet;
     /** Optional trailing control rendered at the end of the placard */
     placardAction?: Snippet;
-    /** A control on the back of a turnable `television` (instead of the placard) */
+    /** A control on the back of a turnable `television` */
     backAction?: Snippet;
   }
 
