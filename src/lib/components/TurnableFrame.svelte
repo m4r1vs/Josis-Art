@@ -66,13 +66,27 @@
   let turns = $state(0);
   let dragAngle = $state(0);
   let dragging = $state(false);
+  let backFontReady = $state(false);
   const flipped = $derived(((turns % 2) + 2) % 2 === 1);
+
+  function watchBackFont(node: HTMLElement) {
+    const controller = new AbortController();
+    const ready = () => {
+      backFontReady = true;
+      controller.abort();
+    };
+    for (const type of ["pointerenter", "pointerdown", "focusin"] as const) {
+      node.addEventListener(type, ready, { once: true, passive: true, signal: controller.signal });
+    }
+    return () => controller.abort();
+  }
 
   let inner = $state<HTMLElement>();
   let frontButton = $state<HTMLButtonElement>();
   let backButton = $state<HTMLButtonElement>();
 
   async function flip(direction: 1 | -1 = 1) {
+    backFontReady = true;
     const focusWasOnFrame = inner?.contains(document.activeElement) ?? false;
     turns += direction;
     if (!focusWasOnFrame) return;
@@ -91,6 +105,7 @@
 
   function onDrag(dx: number, width: number) {
     if (reducedMotion()) return;
+    backFontReady = true;
     dragging = true;
     dragAngle = Math.max(-180, Math.min(180, (dx / width) * 180));
   }
@@ -137,7 +152,9 @@
   class="turn-stage"
   class:is-dragging={dragging}
   class:is-television={back === "television"}
+  class:back-font-ready={backFontReady || dragging || flipped}
   style:--turn-angle="{turns * 180 + dragAngle}deg"
+  {@attach watchBackFont}
   {@attach swipe({ onDrag, onRelease })}
 >
   <!-- The shadow the frame casts on the wall: outside the turning part, so it stays on the wall -->
@@ -380,6 +397,15 @@
       inset 0 0 1.5rem rgb(60 40 20 / 0.12),
       var(--frame-shadow);
     transform: rotateY(180deg) translateZ(calc(var(--frame-depth) / 2));
+  }
+
+  /* Defer Reforma1969 on the turned-away wooden back until the visitor interacts with the frame */
+  .turn-stage.back-font-ready .turn-face.back {
+    font-family: var(--font-serif);
+  }
+
+  .turn-stage:not(.back-font-ready) .turn-face.back {
+    font-family: var(--font-serif-fallback);
   }
 
   /* The relief layer: the back's plane (inside its rim), turned and pushed back like the back

@@ -116,7 +116,8 @@
     --frame-cast: var(--frame-cast-light);
 
     /* Typography */
-    --font-serif: "Reforma1969", Georgia, "Times New Roman", Times, serif;
+    --font-serif-fallback: Georgia, "Times New Roman", Times, serif;
+    --font-serif: "Reforma1969", var(--font-serif-fallback);
     --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
     --font-family: var(--font-serif);
 
