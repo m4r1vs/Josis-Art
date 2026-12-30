@@ -214,11 +214,13 @@
   /* Casing button: a round rubber cap in a recessed well, lit from above; it sinks when pressed.
      Sized with the frame (the figure is an inline-size container) */
   .tv-button {
-    --cap: clamp(18px, 4cqi, 32px);
+    --cap: clamp(24px, 4cqi, 32px);
     display: flex;
     align-items: center;
     gap: clamp(0.35rem, 1.2cqi, 0.6rem);
-    padding: 0;
+    min-width: var(--min-target-size);
+    min-height: var(--min-target-size);
+    padding: 0.125rem 0;
     border: 0;
     background: none;
     color: #8f8f95;

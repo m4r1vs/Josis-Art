@@ -458,7 +458,7 @@
 
   .contact {
     display: grid;
-    gap: clamp(0.5rem, 3cqi, 1rem);
+    gap: clamp(0.375rem, 2.2cqi, 0.75rem);
     margin-top: auto;
   }
 
@@ -479,6 +479,11 @@
   dd a {
     position: relative;
     z-index: 2;
+    display: inline-block;
+    min-width: var(--min-target-size);
+    min-height: var(--min-target-size);
+    padding-block: 0.125rem;
+    align-content: center;
     color: var(--text-color);
     text-decoration: underline;
     text-decoration-color: var(--border-color);
