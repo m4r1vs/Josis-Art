@@ -13,7 +13,8 @@
     "paypal_label": "PayPal",
     "show_back_label": "Show contact details",
     "show_front_label": "Show front",
-    "enable_motion": "Enable motion"
+    "enable_motion": "Enable motion",
+    "flip_hint": "Flip for contact"
   },
   "work": {
     "pictures_heading": "Pictures",
@@ -81,6 +82,7 @@
     "pause": "Pause"
   },
   "nav": {
-    "language": "Language"
+    "language": "Language",
+    "contact": "Contact"
   }
 }

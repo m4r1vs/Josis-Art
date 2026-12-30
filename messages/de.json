@@ -13,7 +13,8 @@
     "paypal_label": "PayPal",
     "show_back_label": "Kontaktdaten anzeigen",
     "show_front_label": "Vorderseite zeigen",
-    "enable_motion": "Bewegung aktivieren"
+    "enable_motion": "Bewegung aktivieren",
+    "flip_hint": "Für Kontakt umdrehen"
   },
   "work": {
     "pictures_heading": "Bilder",
@@ -81,6 +82,7 @@
     "pause": "Pause"
   },
   "nav": {
-    "language": "Sprache"
+    "language": "Sprache",
+    "contact": "Kontakt"
   }
 }
