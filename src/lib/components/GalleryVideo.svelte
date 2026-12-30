@@ -75,10 +75,10 @@
       autoplay,
       play: () => {
         nearViewport = true;
-        video.play().catch(() => {});
+        video?.play().catch(() => {});
       },
       pause: () => {
-        video.pause();
+        video?.pause();
       }
     });
 
