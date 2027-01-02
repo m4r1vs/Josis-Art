@@ -164,7 +164,7 @@
   }
 
   /* Fill under the preview while loading, and the cut edge of the mat around the window */
-  .is-picture-framed .artwork-stage :global(img.artwork-media) {
+  .is-picture-framed .artwork-stage :global(:is(img.artwork-media, .artwork-placeholder)) {
     background-color: var(--surface-color);
     box-shadow: 0 0 0 1px var(--mat-core);
   }
